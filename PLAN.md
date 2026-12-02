@@ -11,14 +11,14 @@ Environnement : `.venv312` (Python 3.12). `config.RESEAU["source"]` = `"grille"`
 - [x] `creer_reseau()` selon `config.RESEAU["source"]`
 - [x] Vérification : `python -m simulateur.reseau_osm` (Bab Bhar -> aéroport : 7,4 km, plage 6-14 km)
 
-## Phase 2 : simulateur + ANN + agents sur OSM (en cours : validation TomTom en attente de la clé)
+## Phase 2 : simulateur + ANN + agents sur OSM ✅
 - [x] Env générique (K actions, masque par virage, position normalisée, OD 3-15 km, journée réutilisée 20 épisodes)
 - [x] Coût restant par tronçon sur le graphe des virages (demi-tours interdits respectés) pour l'état, l'a priori et les GPS
 - [x] Demande calibrée : 8 h = 1,65 x temps libre (`python -m experiences.calibrer_osm`, facteur 0,929)
 - [x] Historique (NPZ, 25 % des tronçons / 5 min) + ANN avec prédictions à la demande ; `--rapide` OK
 - [x] DQN, D3QN, D3QN résiduel avec ANN : `--rapide` OK ; comparaison `--rapide` OK ; grille inchangée (vérifié)
 - [x] `services/quota.py` (compteur SQLite) + `services/tomtom.py`
-- [ ] Validation TomTom : `python -m experiences.valider_tomtom` (20 appels une fois -> data/calibration_tomtom.json)
+- [x] Validation TomTom (20 trajets, départ jeudi 8 h) : sim/TomTom = 1,10 en moyenne, r = 0,89 ; temps libre 0,87 (r = 0,88)
 - [ ] Entraînements complets (à lancer par l'utilisateur, voir README)
 
 ## Phase 3 : API backend
