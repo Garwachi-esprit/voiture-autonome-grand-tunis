@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Itinéraires Grand Tunis : trafic, prévision ANN et risque</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/osm.css">
+</head>
+<body>
+  <aside id="panneau">
+    <h1>Itinéraires Grand Tunis</h1>
+    <p class="aide">Tapez au moins 3 lettres, ou cliquez sur la carte (1<sup>er</sup> clic : départ, 2<sup>e</sup> : arrivée).</p>
+    <div class="champ">
+      <label for="origine">Départ</label>
+      <input id="origine" autocomplete="off" placeholder="ex. Bab Bhar">
+      <ul class="suggestions" id="sugg-origine"></ul>
+    </div>
+    <div class="champ">
+      <label for="destination">Arrivée</label>
+      <input id="destination" autocomplete="off" placeholder="ex. Aéroport Tunis-Carthage">
+      <ul class="suggestions" id="sugg-destination"></ul>
+    </div>
+    <div class="champ">
+      <label for="depart">Heure de départ</label>
+      <input id="depart" type="datetime-local">
+      <small>Vide : maintenant</small>
+    </div>
+    <fieldset class="profils">
+      <legend>Profil</legend>
+      <label><input type="radio" name="profil" value="rapide"> Rapide</label>
+      <label><input type="radio" name="profil" value="equilibre" checked> Équilibré</label>
+      <label><input type="radio" name="profil" value="sur"> Sûr</label>
+    </fieldset>
+    <button id="calculer" disabled>Calculer les itinéraires</button>
+    <div id="etat" role="status"></div>
+    <div id="resultats"></div>
+  </aside>
+  <main id="carte"></main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/osm.js"></script>
+</body>
+</html>

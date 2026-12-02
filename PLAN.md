@@ -21,11 +21,14 @@ Environnement : `.venv312` (Python 3.12). `config.RESEAU["source"]` = `"grille"`
 - [x] Validation TomTom (20 trajets, départ jeudi 8 h) : sim/TomTom = 1,00 (médiane 1,02), r = 0,86 ; temps libre 1,00 ; congestion 1,42 / 1,42
 - [ ] Entraînements complets (à lancer par l'utilisateur, voir README)
 
-## Phase 3 : API backend
-- [ ] `.env` (TOMTOM_KEY, ORS_KEY), compteur journalier par service (refus au-delà des quotas), cache 10 min
-- [ ] `/api/lieux`, `/api/geocode`, `/api/itineraires` (TomTom + repli ORS, score ANN + risque, itinéraire IA)
-- [ ] Risque : manoeuvres, km d'axes principaux, bouchons TomTom, incidents, pluie Open-Meteo
-- [ ] Carte web sur les vraies géométries ; tests pytest (appels externes simulés)
+## Phase 3 : API backend ✅
+- [x] `.env` (TOMTOM_KEY, ORS_KEY) ; quotas journaliers SQLite (TomTom 2000, ORS itinéraires 1800, ORS géocodage 2800) ; cache 10 min
+- [x] `services/` : tomtom (itinéraire, tracé imposé, flux, incidents), ors (Pelias + directions sur api.heigit.org), meteo, correspondance (HMM / Viterbi + nearest_edges), itineraires
+- [x] `GET /api/lieux`, `GET /api/geocode`, `POST /api/itineraires`, `POST /api/suivi`, `GET /api/sante`
+- [x] Durée prévue 5/15/30 min (TomTom x évolution ANN), proba bouchon, risque + raisons, gauches sans feu, recommandation par profil
+- [x] Itinéraire IA (D3QN résiduel, poids du risque selon le profil) chronométré par TomTom sur le tracé imposé
+- [x] Carte web `app/static/osm.html` (`python -m app.serveur --source osm`) ; 10 tests pytest (appels externes simulés)
+- Constat : TomTom Traffic Flow ne couvre pas la Tunisie (« Point too far », même sur l'A1) -> désactivé automatiquement
 
 ## Phase 4 : application Flutter (`mobile/`, tn.esprit.voitureautonome)
 - [ ] Recherche -> cartes d'itinéraires -> carte -> Démarrer (suivi ou appli de navigation), re-vérification 3 min

@@ -1,7 +1,10 @@
 """Application carte : visualiser le trafic, les prédictions de l'ANN et les décisions des agents.
 
-Usage : python -m app.serveur   puis ouvrir http://localhost:5000
+Usage : python -m app.serveur [--source grille|osm] [--hote 0.0.0.0] [--port 5000]   puis http://localhost:5000
+  grille : application historique (grille 7x7 simulée)
+  osm    : vrai réseau du Grand Tunis, itinéraires TomTom notés par l'ANN + itinéraire IA (API pour le mobile)
 """
+import argparse
 import json
 import math
 from pathlib import Path
@@ -21,9 +24,7 @@ from agents.dqn import AgentDQN
 STATIC = Path(__file__).parent / "static"
 app = Flask(__name__, static_folder=None)
 
-R = Reseau()
-ANN = PredicteurANN.charger(config.DOSSIER_MODELES / "ann.pt")
-ENV = TrafficEnv(R, predicteur=ANN, jours=config.ENV["jours_test"])
+R = ANN = ENV = None      # application grille : initialisés par initialiser_grille()
 INCIDENTS_MANUELS = {}   # jour -> [Incident]
 GRAINE_AGENTS = 0
 
@@ -39,7 +40,24 @@ def charger_politiques():
     return pols
 
 
-POLITIQUES = charger_politiques()
+POLITIQUES = {}
+
+
+def initialiser_grille():
+    global R, ANN, ENV, POLITIQUES
+    R = Reseau()
+    ANN = PredicteurANN.charger(config.DOSSIER_MODELES / "ann.pt")
+    ENV = TrafficEnv(R, predicteur=ANN, jours=config.ENV["jours_test"])
+    POLITIQUES = charger_politiques()
+
+
+def initialiser_osm(modeles=True):
+    import threading
+    from app.api_osm import charger_service, creer_blueprint
+    service = charger_service(modeles)
+    app.register_blueprint(creer_blueprint(service))
+    threading.Thread(target=service.prechauffer, daemon=True).start()   # journées simulées du jour
+    return service
 COULEURS = {"dijkstra_distance": "#5f6368", "dijkstra_actuel": "#a142f4", "gps_actuel": "#e8710a",
             "gps_ann": "#f6ae2d", "qlearning": "#b31412", "dqn": "#4285f4", "dqn_ann": "#0f9d58", "d3qn_ann": "#00796b",
             "oracle": "#202124", "d3qnr": "#1967d2", "d3qnr_ann": "#188038"}
@@ -66,7 +84,7 @@ def nom_noeud(n):
 
 @app.get("/")
 def index():
-    return send_from_directory(STATIC, "index.html")
+    return send_from_directory(STATIC, "osm.html" if config.RESEAU["source"] == "osm" else "index.html")
 
 
 @app.get("/static/<path:f>")
@@ -184,6 +202,21 @@ def api_resultats():
     return jsonify(out)
 
 
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", choices=["grille", "osm"], default=config.RESEAU["source"])
+    ap.add_argument("--hote", default="127.0.0.1", help="0.0.0.0 pour être joignable depuis un téléphone")
+    ap.add_argument("--port", type=int, default=5000)
+    ap.add_argument("--sans-modeles", action="store_true", help="osm : sans ANN ni agent entraînés (repli GPS)")
+    args = ap.parse_args()
+    config.choisir_source(args.source)
+    if args.source == "osm":
+        initialiser_osm(not args.sans_modeles)
+    else:
+        initialiser_grille()
+        print("Méthodes chargées :", ", ".join(p.nom for p in POLITIQUES.values()))
+    app.run(host=args.hote, port=args.port, debug=False, threaded=True)
+
+
 if __name__ == "__main__":
-    print("Méthodes chargées :", ", ".join(p.nom for p in POLITIQUES.values()))
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    main()

@@ -195,8 +195,40 @@ API = {
     "fichier_quotas": "quotas_api.sqlite",    # dans data/
     "cache_s": 600,
     "ors_url": "https://api.heigit.org",       # api.openrouteservice.org est en cours d'abandon
+    # Chemins sur api.heigit.org (annonce ORS) : géocodage Pelias et itinéraires ORS v2
+    "ors_chemins": {"autocomplete": "/pelias/v1/autocomplete", "search": "/pelias/v1/search",
+                    "directions": "/openrouteservice/v2/directions/driving-car/geojson"},
     "tomtom_url": "https://api.tomtom.com",
+    "meteo_url": "https://api.open-meteo.com/v1/forecast",
     "timeout_s": 15,
+    # Emprise du Grand Tunis (min_lon, min_lat, max_lon, max_lat) : géocodage, incidents TomTom
+    "bbox": (9.70, 36.55, 10.45, 37.10),
+    "autocomplete_min_car": 3,
+    "distance_max_accroche_m": 1500,           # origine / destination trop loin du réseau : hors zone
+    "scenarios_ann": 4,                        # journées simulées du même jour de semaine (jumeau numérique)
+    "graine_scenarios": 7000,                  # graines 7000 + 7 i + jour_semaine (jamais vues à l'entraînement)
+    "points_flux_ia": 3,                       # appels Traffic Flow pour estimer le trafic réel sur l'itinéraire IA
+}
+
+# ---------------------------------------------------------------- Risque d'un itinéraire réel (API)
+# Points ajoutés aux manoeuvres de SECURITE (virages, stops, incidents) pour noter un itinéraire complet
+PROFILS = {"rapide": 0.2, "equilibre": 0.5, "sur": 1.5}    # SECURITE["poids_min"] selon le profil
+RISQUE_ROUTE = {
+    "axe_par_km": 0.3,              # par km sur route primaire / nationale (trunk) : vitesse et trafic élevés
+    "classes_axe": ["trunk", "primary", "trunk_link", "primary_link"],
+    "demi_tour": 3,                 # demi-tour : on coupe toutes les voies d'en face
+    "rond_point": 1,                # entrée de rond-point : céder le passage
+    "bouchon": 1,                   # tronçon encombré signalé par TomTom (sections trafic)
+    "bouchon_grave": 2,             # ... avec un retard important (magnitudeOfDelay >= 3)
+    "travaux": 1,
+    "incident": 2,                  # incident TomTom à moins de 50 m de l'itinéraire (SECURITE["incident"])
+    "accident": 3,
+    "distance_incident_m": 50,
+    "rayon_carrefour_m": 40,        # une instruction TomTom est rattachée au carrefour OSM le plus proche
+    "pluie_mm_h": 0.5,              # au-delà : chaussée mouillée
+    "facteur_pluie": 1.3,           # points de manoeuvre multipliés sous la pluie
+    "seuils_par_10km": (4, 8),      # niveau : faible < 4 <= moyen < 8 <= élevé (points pour 10 km)
+    "seuil_bouchon": 1.2,           # proba bouchon = P(temps réel > 1,2 x temps estimé maintenant)
 }
 
 _ORIGINAUX = {k: copy.deepcopy(globals()[k]) for k in ["DEMANDE", "ENV", "DONNEES"]}
