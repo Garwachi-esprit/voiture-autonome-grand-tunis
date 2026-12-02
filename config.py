@@ -10,6 +10,9 @@ GRAINE = 42
 
 # ---------------------------------------------------------------- Réseau
 RESEAU = {
+    # "grille" : grille synthétique 7x7 (résultats historiques reproductibles)
+    # "osm"    : vrai réseau routier du Grand Tunis (OpenStreetMap), voir RESEAU_OSM
+    "source": "grille",
     "lignes": 7,
     "colonnes": 7,
     "espacement_m": 1000,          # distance de base entre deux carrefours
@@ -25,6 +28,39 @@ RESEAU = {
     "sens_unique": True,
     "rues_sens_unique": [2, 4],
     "demi_tour_interdit": True,
+}
+
+# ---------------------------------------------------------------- Réseau réel (OpenStreetMap)
+# Grand Tunis : gouvernorats de Tunis, Ariana, Ben Arous et Manouba. Seules les routes
+# autoroute..tertiaire (+ bretelles) sont gardées pour que le graphe reste traitable.
+RESEAU_OSM = {
+    "lieux": ["Gouvernorat de Tunis, Tunisie", "Gouvernorat de l'Ariana, Tunisie",
+              "Gouvernorat de Ben Arous, Tunisie", "Gouvernorat de la Manouba, Tunisie"],
+    "classes": ["motorway", "trunk", "primary", "secondary", "tertiary"],   # + leurs bretelles _link
+    "fichier": "grand_tunis.graphml",          # cache dans data/
+    "crs_projete": "EPSG:32632",                # UTM 32N (mètres) pour la consolidation et les distances
+    "tolerance_consolidation_m": 15,
+    "k_max_actions": 6,                         # actions = routes sortantes, complétées jusqu'à K (masque)
+    "angle_tout_droit": 30,                     # |angle| < 30° : tout droit
+    "angle_demi_tour": 150,                     # |angle| >= 150° ou retour au carrefour précédent : demi-tour (masqué)
+    "longueur_cap_m": 20,                       # longueur prise en début / fin de tronçon pour calculer son cap
+    "rayon_signalisation_m": 30,                # un feu / stop OSM est rattaché au carrefour consolidé le plus proche
+    # Valeurs par défaut quand OSM ne renseigne pas maxspeed / lanes (par sens de circulation)
+    "vitesse_kmh": {"motorway": 110, "trunk": 80, "primary": 60, "secondary": 50, "tertiary": 40,
+                    "motorway_link": 60, "trunk_link": 50, "primary_link": 40, "secondary_link": 40,
+                    "tertiary_link": 30},
+    "voies": {"motorway": 3, "trunk": 2, "primary": 2, "secondary": 1, "tertiary": 1,
+              "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1},
+    "capacite_voie": {"motorway": 1900, "trunk": 1700, "primary": 1400, "secondary": 1100, "tertiary": 900,
+                      "motorway_link": 1500, "trunk_link": 1300, "primary_link": 1100, "secondary_link": 1000,
+                      "tertiary_link": 800},
+    # Classes considérées comme « axes principaux » (variable axe de l'ANN, priorité aux carrefours)
+    "classes_axe": ["motorway", "trunk", "primary", "motorway_link", "trunk_link"],
+    # Repli quand OSM n'indique ni feu ni stop : feu là où deux routes primaires / secondaires se croisent
+    "classes_feu_repli": ["trunk", "primary", "secondary"],
+    # Pôles d'attraction de la pointe du matin (centre-ville / médina et Lac), pour le sens « vers le centre »
+    "centres": {"Medina - Bab Bhar": (36.7990, 10.1790), "Les Berges du Lac": (36.8340, 10.2330)},
+    "cedez_base_s": 3,                          # carrefour sans feu ni stop : céder le passage à l'axe prioritaire
 }
 
 # ---------------------------------------------------------------- Carrefours

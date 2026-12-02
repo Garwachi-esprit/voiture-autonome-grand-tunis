@@ -18,9 +18,23 @@ def temps_bpr(t_libre, volume, capacite):
     return t_libre * np.minimum(1 + config.BPR_ALPHA * ratio ** config.BPR_BETA, 12.0)
 
 
+def creer_reseau(source=None, graine=config.GRAINE):
+    """Réseau selon config.RESEAU["source"] : "grille" (7x7 synthétique) ou "osm" (Grand Tunis réel)."""
+    source = source or config.RESEAU.get("source", "grille")
+    if source == "osm":
+        from simulateur.reseau_osm import ReseauOSM
+        return ReseauOSM(graine=graine)
+    if source != "grille":
+        raise ValueError(f"source de réseau inconnue : {source!r} (attendu 'grille' ou 'osm')")
+    return Reseau(graine=graine)
+
+
 class Reseau:
     """Grille lignes x colonnes. Axes principaux et périphérique à double sens, rues intérieures à sens
     unique ; feux sur les axes principaux, stops ailleurs."""
+
+    source = "grille"
+    nb_actions = NB_ACTIONS
 
     def __init__(self, graine=config.GRAINE, params=config.RESEAU):
         rng = np.random.default_rng(graine)

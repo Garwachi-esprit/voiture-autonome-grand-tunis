@@ -6,3 +6,8 @@ matplotlib>=3.8
 tabulate>=0.9
 torch>=2.2
 flask>=3.0
+# Réseau réel (OpenStreetMap) et API externes
+osmnx>=2.0
+requests>=2.31
+python-dotenv>=1.0
+pytest>=8.0
