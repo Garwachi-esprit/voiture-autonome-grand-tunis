@@ -1,8 +1,9 @@
 """Étape 7 : comparaison finale sur des journées de test jamais vues.
 
-Usage : python -m experiences.comparer
+Usage : python -m experiences.comparer [--source grille|osm] [--rapide]
 Sorties : resultats/comparaison_detail.csv, comparaison_resume.csv/.md, tests_statistiques.json, figures.
 """
+import argparse
 import json
 
 import matplotlib
@@ -13,7 +14,7 @@ import pandas as pd
 from scipy import stats
 
 import config
-from simulateur.reseau import Reseau
+from simulateur.reseau import creer_reseau
 from simulateur.env import TrafficEnv
 from prediction.ann import PredicteurANN
 from agents.commun import executer_episode
@@ -36,6 +37,8 @@ def scenarios(env, n, graine=1234):
     for _ in range(n):
         o, d = env.tirer_od(rng)
         out.append((o, d, env.tirer_heure(rng), int(rng.choice(config.ENV["jours_test"]))))
+    if env.osm:   # regrouper par journée : chaque journée du réseau réel n'est générée qu'une fois par méthode
+        out.sort(key=lambda s: s[3])
     return out
 
 
@@ -51,7 +54,14 @@ def evaluer(env, politique, specs, graine=None):
 
 
 def main():
-    R = Reseau()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", choices=["grille", "osm"], default=config.RESEAU["source"])
+    ap.add_argument("--rapide", action="store_true", help="quelques trajets, 1 graine (vérification)")
+    args = ap.parse_args()
+    config.choisir_source(args.source)
+    if args.rapide:
+        config.EVALUATION.update(graines=config.RAPIDE["graines"], episodes_test=config.RAPIDE["episodes_test"])
+    R = creer_reseau()
     ann = PredicteurANN.charger(config.DOSSIER_MODELES / "ann.pt")
     env = TrafficEnv(R, predicteur=ann, jours=config.ENV["jours_test"])
     specs = scenarios(env, config.EVALUATION["episodes_test"])
@@ -96,6 +106,8 @@ def main():
                  ("Dijkstra recalcul (prédictions ANN)", "D3QN résiduel avec ANN"),
                  ("DQN avec ANN", "D3QN résiduel avec ANN"), ("D3QN avec ANN", "D3QN résiduel avec ANN"),
                  ("Dijkstra recalcul (trafic actuel)", "Dijkstra recalcul (prédictions ANN)")]:
+        if a not in piv or b not in piv:
+            continue
         x, y = piv[a].values, piv[b].values
         diff = x - y
         w = stats.wilcoxon(x, y) if np.any(diff != 0) else None
@@ -134,8 +146,12 @@ def figures(df, res):
     # Courbes de récompense par épisode (moyenne glissante)
     fig, ax = plt.subplots(figsize=(8, 4))
     for nom, lab in [("dqn_ann", "DQN avec ANN"), ("d3qn_ann", "D3QN avec ANN"), ("d3qnr_ann", "D3QN résiduel avec ANN")]:
-        cs = [json.load(open(config.DOSSIER_RESULTATS / f"courbes_{nom}_g{g}.json")) for g in config.EVALUATION["graines"]]
-        c = np.mean([pd.Series(x).rolling(100).mean().values for x in cs], axis=0)
+        fichiers = [config.DOSSIER_RESULTATS / f"courbes_{nom}_g{g}.json" for g in config.EVALUATION["graines"]]
+        cs = [json.load(open(f)) for f in fichiers if f.exists()]
+        if not cs:
+            continue
+        n = min(len(x) for x in cs)
+        c = np.mean([pd.Series(x[:n]).rolling(min(100, n)).mean().values for x in cs], axis=0)
         ax.plot(c, label=lab)
     ax.set(title="Récompense par épisode (moy. glissante 100, moy. des graines)", xlabel="épisode", ylim=(-40, None))
     ax.legend()

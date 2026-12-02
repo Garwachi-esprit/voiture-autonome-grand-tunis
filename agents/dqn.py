@@ -171,14 +171,15 @@ class AgentDQN(Politique):
         return recompenses
 
     def sauvegarder(self, chemin):
-        torch.save({"etat": self.q.state_dict(), "dim_etat": self.dim_etat, "utilise_ann": self.utilise_ann,
+        torch.save({"etat": self.q.state_dict(), "dim_etat": self.dim_etat, "nb_actions": self.nb_actions,
+                    "utilise_ann": self.utilise_ann,
                     "double": self.double, "dueling": self.dueling, "residuel": self.residuel,
                     "nom": self.nom}, chemin)
 
     @classmethod
     def charger(cls, chemin):
         d = torch.load(chemin, weights_only=False)
-        ag = cls(d["dim_etat"], utilise_ann=d["utilise_ann"], double=d["double"], dueling=d["dueling"],
+        ag = cls(d["dim_etat"], nb_actions=d.get("nb_actions", 4), utilise_ann=d["utilise_ann"], double=d["double"], dueling=d["dueling"],
                  residuel=d.get("residuel", False), nom=d["nom"])
         ag.q.load_state_dict(d["etat"])
         ag.q.eval()
@@ -187,5 +188,5 @@ class AgentDQN(Politique):
 
 def creer_dqn(env, utilise_ann, d3qn=False, residuel=False, graine=config.GRAINE):
     env.utiliser_ann = utilise_ann
-    return AgentDQN(env.dim_etat_pour(utilise_ann), utilise_ann=utilise_ann, double=d3qn, dueling=d3qn,
+    return AgentDQN(env.dim_etat_pour(utilise_ann), nb_actions=env.nb_actions, utilise_ann=utilise_ann, double=d3qn, dueling=d3qn,
                     residuel=residuel, graine=graine)

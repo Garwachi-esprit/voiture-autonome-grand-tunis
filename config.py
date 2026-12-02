@@ -1,4 +1,5 @@
 """Configuration centralisée du projet : graines, réseau, demande, ANN, agents, évaluation."""
+import copy
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
@@ -163,3 +164,61 @@ DQN_RESIDUEL = dict(DQN, gamma=1.0, lr=1e-4, eps_debut=0.2, eps_fin=0.02, eps_de
                     penalite_correction=0.5)
 
 EVALUATION = {"graines": [0, 1, 2], "episodes_test": 400}
+
+# ---------------------------------------------------------------- Réglages propres au réseau OSM
+# Appliqués par-dessus les valeurs de la grille par choisir_source("osm").
+DEMANDE_OSM = {
+    # Calibré par experiences/calibrer_osm.py : à 8 h un jour ouvré, temps de trajet moyen = 1,65 x temps libre
+    # (médiane 1,60 ; 40 trajets de 3-15 km, 3 jours). À 3 h du matin : 1,12 (feux, cédez, virages).
+    "facteur_demande": 0.929,     # multiplie taux_base et amplitude_pointe de la grille
+    "incidents_par_jour": 150,    # ~5 200 tronçons : un incident touche une petite part du réseau
+}
+ENV_OSM = {
+    "max_etapes": 160,                       # ~0,5 km par tronçon : 15 km = ~30-60 tronçons
+    "distance_min_m": 3000,                  # origine et destination à vol d'oiseau
+    "distance_max_m": 15000,
+    "episodes_par_journee": 20,              # une journée simulée sert à 20 épisodes d'affilée (mémoire)
+    "cache_journees": 6,                     # ~150 Mo par journée en float32
+    "jours_train": list(range(0, 30)),
+    "jours_test": list(range(500, 510)),
+}
+DONNEES_OSM = {"jours_historique": 21, "pas_export": 5, "part_troncons": 0.25, "fichier": "trafic_historique_osm.npz"}
+RAPIDE = {"jours_historique": 4, "epochs_ann": 2, "episodes": 40, "graines": [0], "episodes_test": 12}
+
+# ---------------------------------------------------------------- API externes (backend uniquement)
+API = {
+    "quotas_jour": {"tomtom": 2000, "ors_directions": 1800, "ors_geocodage": 2800},
+    "fichier_quotas": "quotas_api.sqlite",    # dans data/
+    "cache_s": 600,
+    "ors_url": "https://api.heigit.org",       # api.openrouteservice.org est en cours d'abandon
+    "tomtom_url": "https://api.tomtom.com",
+    "timeout_s": 15,
+}
+
+_ORIGINAUX = {k: copy.deepcopy(globals()[k]) for k in ["DEMANDE", "ENV", "DONNEES"]}
+
+
+def choisir_source(source):
+    """Bascule tout le projet sur la grille ou sur le réseau OSM (réglages + dossiers de résultats séparés).
+    Les dictionnaires sont modifiés en place : les valeurs par défaut des fonctions les voient aussi."""
+    global DOSSIER_RESULTATS, DOSSIER_MODELES
+    if source not in ("grille", "osm"):
+        raise ValueError(f"source inconnue : {source!r}")
+    RESEAU["source"] = source
+    for nom, orig in _ORIGINAUX.items():
+        globals()[nom].clear()
+        globals()[nom].update(copy.deepcopy(orig))
+    if source == "osm":
+        f = DEMANDE_OSM["facteur_demande"]
+        DEMANDE.update(taux_base=_ORIGINAUX["DEMANDE"]["taux_base"] * f,
+                       amplitude_pointe=_ORIGINAUX["DEMANDE"]["amplitude_pointe"] * f,
+                       incidents_par_jour=DEMANDE_OSM["incidents_par_jour"])
+        ENV.update(ENV_OSM)
+        DONNEES.update(DONNEES_OSM)
+        DOSSIER_RESULTATS = RACINE / "resultats" / "osm"
+    else:
+        DOSSIER_RESULTATS = RACINE / "resultats"
+    DOSSIER_MODELES = DOSSIER_RESULTATS / "modeles"
+
+
+choisir_source(RESEAU["source"])

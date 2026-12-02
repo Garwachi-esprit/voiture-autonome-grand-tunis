@@ -5,14 +5,14 @@ On compare des Dijkstra qui recalculent à chaque carrefour sur :
   - les prédictions de l'ANN ;
   - les vrais temps à t+5 (oracle : plafond d'une prédiction parfaite).
 Si l'oracle ne gagne rien sur le trafic actuel, aucun agent ne pourra tirer parti de l'ANN.
-Usage : python -m experiences.diagnostic_scenarios [nb_scenarios]
+Usage : python -m experiences.diagnostic_scenarios [nb_scenarios] [--source grille|osm]
 """
-import sys
+import argparse
 import numpy as np
 import pandas as pd
 
 import config
-from simulateur.reseau import Reseau
+from simulateur.reseau import creer_reseau
 from simulateur.env import TrafficEnv
 from prediction.ann import PredicteurANN
 from agents.commun import executer_episode
@@ -21,7 +21,7 @@ from experiences.comparer import scenarios
 
 
 def main(n=300):
-    R = Reseau()
+    R = creer_reseau()
     env = TrafficEnv(R, predicteur=PredicteurANN.charger(config.DOSSIER_MODELES / "ann.pt"), jours=config.ENV["jours_test"])
     specs = scenarios(env, n)
     pols = [DijkstraDistance(), DijkstraTraficActuel(), DijkstraRecalcul("actuel"),
@@ -35,4 +35,9 @@ def main(n=300):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("n", type=int, nargs="?", default=300)
+    ap.add_argument("--source", choices=["grille", "osm"], default=config.RESEAU["source"])
+    args = ap.parse_args()
+    config.choisir_source(args.source)
+    main(args.n)

@@ -12,7 +12,12 @@ class _DijkstraFixe(Politique):
         raise NotImplementedError
 
     def debut_episode(self, env):
-        self.chemin = env.reseau.plus_court_chemin(self.poids(env), env.noeud, env.destination)
+        R = env.reseau
+        if hasattr(R, "plus_court_chemin_virages"):   # réseau réel : chemin suivable (pas de demi-tour interdit)
+            self.chemin = R.plus_court_chemin_virages(self.poids(env), env.noeud, env.destination, env.entrant,
+                                                      avec_virages=False)
+        else:
+            self.chemin = R.plus_court_chemin(self.poids(env), env.noeud, env.destination)
         self.k = 0
 
     def choisir(self, env, etat):
@@ -26,12 +31,12 @@ class _DijkstraFixe(Politique):
     @staticmethod
     def _scores_cout(env, poids):
         """Score = -(coût du tronçon + coût restant), pour l'explication sur la carte."""
-        cout = env.reseau.cout_vers(poids, env.destination)
-        sc = np.full(4, np.nan)
+        cout = env.reseau.couts_apres_troncons(poids, env.destination)
+        sc = np.full(env.nb_actions, np.nan)
         autorise = env.masque()
         for a, e in enumerate(env.reseau.sortants[env.noeud]):
             if autorise[a]:
-                sc[a] = -(poids[e] + cout[env.reseau.v[e]])
+                sc[a] = -(poids[e] + cout[e])
         return sc
 
 
@@ -110,8 +115,9 @@ class OracleDependantDuTemps(Politique):
             u = int(R.v[e])
             if u == env.destination:
                 return premier[e]
-            for f in R.sortants[u]:
-                if f is None or (config.RESEAU.get("demi_tour_interdit") and R.v[f] == R.u[e]):
+            autorise_u = R.masque_sortie(e, u)
+            for a_u, f in enumerate(R.sortants[u]):
+                if not autorise_u[a_u]:
                     continue
                 tf = t + R.manoeuvre(e, f)[1]
                 t2 = tf + _temps_parcours(R, j, f, tf)

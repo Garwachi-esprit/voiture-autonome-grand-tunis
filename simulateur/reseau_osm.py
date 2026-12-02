@@ -249,11 +249,12 @@ def construire_graphe(forcer=False):
 
 # ============================================================ coûts libres à la demande
 class CoutsLibres:
-    """cout[i, j] = temps libre minimal de i vers j. Calculé par destination à la demande (cache LRU) :
-    une matrice N x N ne tiendrait pas en mémoire sur le réseau réel."""
+    """cout[e, j] = temps libre minimal pour rejoindre la destination j après avoir parcouru le tronçon e
+    (virages respectés). Calculé par destination à la demande (cache LRU) : une matrice complète ne tiendrait
+    pas en mémoire sur le réseau réel."""
 
-    def __init__(self, reseau, poids, taille_cache=512):
-        self.r, self.poids, self.taille = reseau, poids, taille_cache
+    def __init__(self, fonction, taille_cache=512):
+        self.fonction, self.taille = fonction, taille_cache
         self._cache = OrderedDict()
 
     def colonne(self, j):
@@ -261,7 +262,7 @@ class CoutsLibres:
         if j in self._cache:
             self._cache.move_to_end(j)
             return self._cache[j]
-        col = self.r.cout_vers(self.poids, j)
+        col = self.fonction(j)
         self._cache[j] = col
         if len(self._cache) > self.taille:
             self._cache.popitem(last=False)
@@ -370,16 +371,30 @@ class ReseauOSM(Reseau):
 
         self._regler_carrefours_osm(G, osm_ids, rng, p)
         self._preparer_matrices()
-        self.cout_libre = CoutsLibres(self, self.t_libre + self.delai_fixe)
+        # Transitions autorisées e -> f et ralentissement du virage (graphe des tronçons)
+        tr = [(e, self.sortants[int(self.v[e])][a]) for e in range(E) for a in np.flatnonzero(self.sortie_autorisee[e])]
+        self._tr_e = np.array([a for a, _ in tr])
+        self._tr_f = np.array([b for _, b in tr])
+        self._tr_ralenti = np.array([self.manoeuvre(a, b)[1] for a, b in tr])
+        poids_libre = self.t_libre + self.delai_fixe
+        self.cout_libre = CoutsLibres(lambda j: self.couts_apres_troncons(poids_libre, j))
         # Borne de normalisation : plus grand coût libre observé vers 25 destinations tirées au hasard
         self.cout_libre_max = 0.0
         for j in rng.choice(self.nb_noeuds, size=min(25, self.nb_noeuds), replace=False):
             c = self.cout_libre.colonne(j)
             self.cout_libre_max = max(self.cout_libre_max, float(c[np.isfinite(c)].max()))
-        # aval[e] = tronçons dans lesquels e se déverse (sorties autorisées depuis e)
+        # aval[e] = tronçons dans lesquels e se déverse (sorties autorisées depuis e) ; amont = l'inverse
         self.aval = [[self.sortants[int(self.v[e])][a] for a in np.flatnonzero(self.sortie_autorisee[e])]
                      for e in range(E)]
+        self.amont_liste = [[] for _ in range(E)]
+        for e, fs in enumerate(self.aval):
+            for f in fs:
+                self.amont_liste[f].append(e)
+        self._aval_idx = np.full((E, self.K), E, dtype=np.int64)     # E = colonne de 1 (pas d'aval)
+        for e, fs in enumerate(self.aval):
+            self._aval_idx[e, :len(fs)] = fs
         self._arbre = cKDTree(self.xy)
+        self._xy_min, self._xy_ech = self.xy.min(0), np.maximum(self.xy.max(0) - self.xy.min(0), 1.0)
 
     # ------------------------------------------------------------ carrefours
     def _regler_carrefours_osm(self, G, osm_ids, rng, p):
@@ -535,6 +550,24 @@ class ReseauOSM(Reseau):
     def troncon_entre(self, u, v):
         return self._arete[(int(u), int(v))]
 
+    def couts_apres_troncons(self, poids, destination, avec_virages=True):
+        """cout[e] = coût minimal pour rejoindre la destination une fois le tronçon e parcouru, en respectant
+        les demi-tours interdits (et en comptant le ralentissement des virages). Dijkstra inverse sur le graphe
+        des tronçons, depuis un noeud virtuel relié aux tronçons qui arrivent à la destination."""
+        E = self.nb_troncons
+        arrivee = np.array(self.entrants[int(destination)], dtype=np.int64)
+        lignes = np.concatenate([self._tr_f, np.full(len(arrivee), E)])
+        colonnes = np.concatenate([self._tr_e, arrivee])
+        w = np.asarray(poids, float)[self._tr_f] + (self._tr_ralenti if avec_virages else 0.0)
+        data = np.concatenate([np.maximum(w, 1e-9), np.full(len(arrivee), 1e-9)])
+        m = csr_matrix((data, (lignes, colonnes)), shape=(E + 1, E + 1))
+        cout = dijkstra(m, directed=True, indices=E)[:E]
+        cout[arrivee] = 0.0
+        return cout
+
+    def cout_libre_apres(self, e, destination):
+        return self.cout_libre[e, destination]
+
     def plus_court_chemin_virages(self, poids, origine, destination, e_entrant=None, avec_virages=True):
         """Dijkstra sur les tronçons : respecte les demi-tours interdits et compte le ralentissement des virages."""
         tas, meilleur, pred = [], {}, {}
@@ -571,7 +604,30 @@ class ReseauOSM(Reseau):
         return float(np.linalg.norm(self.xy[a] - self.xy[b]))
 
     def position(self, n):
-        raise NotImplementedError("pas de ligne / colonne sur le réseau réel : utiliser xy ou coords")
+        raise NotImplementedError("pas de ligne / colonne sur le réseau réel : utiliser position_norm ou coords")
+
+    def position_norm(self, n):
+        """(x, y) dans [0, 1] sur l'emprise du Grand Tunis (y vers le sud, comme les lignes de la grille)."""
+        x, y = (self.xy[n] - self._xy_min) / self._xy_ech
+        return float(x), float(1 - y)
+
+    def nom_action(self, a, e):
+        """Libellé de la route sortante e (action a) : direction cardinale + nom de la rue."""
+        cap = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][int(((self.cap_debut[e] + 22.5) % 360) // 45)]
+        nom = self.troncons[e]["nom"] or self.troncons[e]["ref"]
+        return f"{cap} · {nom}" if nom else cap
+
+    # ------------------------------------------------------------ trafic
+    def ratio_aval_max(self, temps, lignes=None, bloc=240):
+        """Congestion maximale (temps / temps libre) des tronçons aval, pour chaque minute (ou les lignes données)."""
+        t = temps if lignes is None else temps[lignes]
+        out = np.empty(t.shape, dtype=t.dtype)
+        un = np.ones((1, 1), dtype=t.dtype)
+        for i in range(0, t.shape[0], bloc):
+            r = t[i:i + bloc] / self.t_libre.astype(t.dtype)
+            pad = np.concatenate([r, np.broadcast_to(un, (r.shape[0], 1))], axis=1)
+            out[i:i + bloc] = pad[:, self._aval_idx].max(axis=2)
+        return out
 
 
 def _projeter_ligne(geom, transformateur):

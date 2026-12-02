@@ -115,11 +115,16 @@ def generer_journee(reseau, graine, incidents_manuels=(), p=config.DEMANDE):
     capacite = reseau.capacite[None, :] * facteur_cap
     route = temps_bpr(reseau.t_libre[None, :], volume, capacite)
     delai = reseau.delais_moyens(volume, capacite)
+    if getattr(reseau, "source", "grille") == "osm":
+        # Réseau réel : ~5 200 tronçons x 1 440 minutes, float32 pour tenir en mémoire
+        volume, capacite, route, delai = (a.astype(np.float32) for a in (volume, capacite, route, delai))
     return Journee(graine, jour, volume, capacite, route + delai, flag, incidents, route=route, delai=delai)
 
 
 def amont(reseau):
     """amont[e] = tronçons qui se déversent dans e (sans demi-tour)."""
+    if hasattr(reseau, "amont_liste"):      # réseau OSM : précalculé (la double boucle serait en O(E²))
+        return reseau.amont_liste
     return [[f for f in range(reseau.nb_troncons) if reseau.v[f] == reseau.u[e] and reseau.u[f] != reseau.v[e]]
             for e in range(reseau.nb_troncons)]
 

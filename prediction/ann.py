@@ -3,8 +3,9 @@
 Le réseau prédit la variation du rapport temps/temps_libre entre t et t+5,
 à partir de l'heure, du jour, du volume, des temps récents du tronçon et de la congestion
 des tronçons aval (un bouchon en aval remonte vers l'amont quelques minutes plus tard).
-Usage : python -m prediction.ann   (entraînement + évaluation + figures)
+Usage : python -m prediction.ann [--source grille|osm] [--rapide]   (entraînement + évaluation + figures)
 """
+import argparse
 import json
 import numpy as np
 import pandas as pd
@@ -12,7 +13,7 @@ import torch
 import torch.nn as nn
 
 import config
-from simulateur.reseau import Reseau
+from simulateur.reseau import creer_reseau
 
 NOMS_VARIABLES = ["sin_heure", "cos_heure", "weekend", "taux_volume", "ratio_t",
                   "delta_1", "delta_5", "axe", "sens_centre", "aval_max", "aval_delta_4"]
@@ -21,13 +22,16 @@ NOMS_VARIABLES = ["sin_heure", "cos_heure", "weekend", "taux_volume", "ratio_t",
 def construire_variables(reseau, troncon, minute, jour_semaine, volume, t_act, t_m1, t_m5, aval, aval_m4):
     """Toutes les entrées sont des tableaux de même forme (aplatis)."""
     tl = reseau.t_libre[troncon]
+    if not hasattr(reseau, "_axe_sens"):
+        reseau._axe_sens = (np.array([t["axe"] for t in reseau.troncons], dtype=float),
+                            np.array([t["sens_centre"] for t in reseau.troncons], dtype=float))
+    axe, sens = reseau._axe_sens
     h = 2 * np.pi * (np.asarray(minute) % 1440) / 1440
     ratio = t_act / tl
     X = np.column_stack([
         np.sin(h), np.cos(h), (np.asarray(jour_semaine) >= 5).astype(float) * np.ones_like(ratio),
         volume / reseau.capacite[troncon], ratio, ratio - t_m1 / tl, ratio - t_m5 / tl,
-        np.array([reseau.troncons[e]["axe"] for e in range(reseau.nb_troncons)], dtype=float)[troncon],
-        np.array([reseau.troncons[e]["sens_centre"] for e in range(reseau.nb_troncons)], dtype=float)[troncon],
+        axe[troncon], sens[troncon],
         aval, aval - aval_m4,
     ]).astype(np.float32)
     return X
@@ -82,6 +86,22 @@ class PredicteurANN:
                                  aval.ravel(), aval[np.maximum(tm - 4, 0), e])
         return self.predire_temps(reseau, e, X).reshape(T, E)
 
+    def predire_minutes(self, reseau, j, minutes):
+        """Prédiction de t+5 pour tous les tronçons, aux minutes données seulement : (len(minutes), E)."""
+        minutes = np.asarray(minutes, dtype=int)
+        E = j.temps.shape[1]
+        m1, m4, m5 = (np.maximum(minutes - k, 0) for k in (1, 4, 5))
+        aval = reseau.ratio_aval_max(j.temps, np.concatenate([minutes, m4]))
+        n = len(minutes)
+        tm = np.repeat(minutes, E)
+        e = np.tile(np.arange(E), n)
+        X = construire_variables(reseau, e, tm, j.jour_semaine, j.volume[minutes].ravel(), j.temps[minutes].ravel(),
+                                 j.temps[m1].ravel(), j.temps[m5].ravel(), aval[:n].ravel(), aval[n:].ravel())
+        return self.predire_temps(reseau, e, X).reshape(n, E).astype(np.float32)
+
+    def predictions_paresseuses(self, reseau, j):
+        return PredictionsParesseuses(self, reseau, j)
+
     def sauvegarder(self, chemin):
         torch.save({"etat": self.modele.state_dict(), "xmin": self.xmin, "xmax": self.xmax,
                     "couches": self.couches}, chemin)
@@ -94,17 +114,54 @@ class PredicteurANN:
         return p
 
 
+class PredictionsParesseuses:
+    """Tableau (T, E) des prédictions, calculé ligne par ligne au premier accès (réseau réel : prédire
+    toute la journée d'un coup coûterait ~7,5 M passages dans le MLP, alors qu'un trajet n'en lit que quelques
+    dizaines de minutes)."""
+
+    def __init__(self, predicteur, reseau, j):
+        self.p, self.r, self.j = predicteur, reseau, j
+        self.shape = j.temps.shape
+        self.val = np.zeros(self.shape, dtype=np.float32)
+        self.fait = np.zeros(self.shape[0], dtype=bool)
+
+    def _assurer(self, lignes):
+        lignes = np.unique(np.atleast_1d(lignes))
+        manque = lignes[~self.fait[lignes]]
+        if len(manque):
+            self.val[manque] = self.p.predire_minutes(self.r, self.j, manque)
+            self.fait[manque] = True
+
+    def __getitem__(self, cle):
+        lignes = cle[0] if isinstance(cle, tuple) else cle
+        self._assurer(np.arange(self.shape[0])[lignes])
+        return self.val[cle]
+
+    def copy(self):
+        self._assurer(np.arange(self.shape[0]))
+        return self.val.copy()
+
+
+def charger_historique():
+    """Table d'historique : CSV (grille) ou NPZ (réseau OSM, plus compact)."""
+    if config.RESEAU["source"] == "osm":
+        with np.load(config.DOSSIER_DATA / config.DONNEES["fichier"]) as z:
+            return pd.DataFrame({k: z[k] for k in z.files})
+    return pd.read_csv(config.DOSSIER_DATA / "trafic_historique.csv")
+
+
 def metriques(y, yhat):
     err = yhat - y
     return {"MAE": float(np.abs(err).mean()), "RMSE": float(np.sqrt((err ** 2).mean())),
             "R2": float(1 - (err ** 2).sum() / ((y - y.mean()) ** 2).sum())}
 
 
-def entrainer():
+def entrainer(epochs=None):
+    epochs = epochs or config.ANN["epochs"]
     torch.manual_seed(config.GRAINE)
     np.random.seed(config.GRAINE)
-    R = Reseau()
-    df = pd.read_csv(config.DOSSIER_DATA / "trafic_historique.csv")
+    R = creer_reseau()
+    df = charger_historique()
     X = construire_variables(R, df.troncon.values, df.minute.values, df.jour_semaine.values,
                              df.volume.values, df.temps_actuel.values,
                              df.temps_t_moins_1.values, df.temps_t_moins_5.values,
@@ -129,7 +186,7 @@ def entrainer():
     Xva = torch.from_numpy(p._norm(X[iva]).astype(np.float32))
     yva = torch.from_numpy(y_ratio[iva].astype(np.float32))
     historique, meilleur, etat_meilleur = [], np.inf, None
-    for ep in range(config.ANN["epochs"]):
+    for ep in range(epochs):
         p.modele.train()
         perm = torch.randperm(len(Xtr))  # mélange des lignes du train uniquement
         total = 0.0
@@ -162,6 +219,7 @@ def entrainer():
     print(json.dumps(res, indent=2))
 
     config.DOSSIER_MODELES.mkdir(parents=True, exist_ok=True)
+    print(f"Réseau {config.RESEAU['source']} -> {config.DOSSIER_MODELES / 'ann.pt'}")
     p.sauvegarder(config.DOSSIER_MODELES / "ann.pt")
     with open(config.DOSSIER_RESULTATS / "ann_metriques.json", "w") as f:
         json.dump({"test": res, "historique": historique}, f, indent=2)
@@ -197,5 +255,14 @@ def figures(df_test, y, yhat, naif, historique):
     fig.savefig(config.DOSSIER_RESULTATS / "ann_evaluation.png", dpi=120)
 
 
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", choices=["grille", "osm"], default=config.RESEAU["source"])
+    ap.add_argument("--rapide", action="store_true", help=f"{config.RAPIDE['epochs_ann']} epochs (vérification)")
+    args = ap.parse_args()
+    config.choisir_source(args.source)
+    entrainer(config.RAPIDE["epochs_ann"] if args.rapide else None)
+
+
 if __name__ == "__main__":
-    entrainer()
+    main()

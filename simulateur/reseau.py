@@ -224,6 +224,31 @@ class Reseau:
                 out[:, e] = ratio[:, fs].max(axis=1)
         return out
 
+    # ------------------------------------------------------------ interface commune grille / OSM
+    def masque_sortie(self, e_in, noeud):
+        """Routes autorisées au carrefour en arrivant par e_in : elles existent et (si le demi-tour est
+        interdit) ne ramènent pas au carrefour précédent."""
+        interdit = None
+        if e_in is not None and config.RESEAU.get("demi_tour_interdit", False):
+            interdit = self.u[e_in]
+        return np.array([e is not None and (interdit is None or self.v[e] != interdit)
+                         for e in self.sortants[noeud]])
+
+    def couts_apres_troncons(self, poids, destination):
+        """cout[e] = coût minimal vers la destination depuis le carrefour d'arrivée du tronçon e."""
+        return self.cout_vers(poids, destination)[self.v]
+
+    def cout_libre_apres(self, e, destination):
+        return self.cout_libre[self.v[e], destination]
+
+    def position_norm(self, n):
+        """(x, y) dans [0, 1] : colonne et ligne de la grille."""
+        r, c = self.position(n)
+        return c / (self.colonnes - 1), r / (self.lignes - 1)
+
+    def nom_action(self, a, e=None):
+        return DIRECTIONS[a]
+
     def id(self, r, c):
         return r * self.colonnes + c
 

@@ -1,7 +1,6 @@
 """Interface commune des politiques et exécution d'un épisode (utilisée par l'évaluation et l'application)."""
 import numpy as np
 
-from simulateur.reseau import DIRECTIONS
 
 
 class Politique:
@@ -37,7 +36,7 @@ def executer_episode(env, politique, origine, destination, heure, jour, incident
                     continue
                 typ, ralenti, risque = env.manoeuvre(a)
                 options.append({
-                    "action": a, "direction": DIRECTIONS[a], "troncon": int(e),
+                    "action": a, "direction": env.reseau.nom_action(a, e), "troncon": int(e),
                     "manoeuvre": typ, "ralenti_s": round(ralenti * 60), "risque": int(risque),
                     "vers": int(env.reseau.v[e]),
                     "temps_actuel": round(float(t_act[e]), 2), "temps_predit": round(float(t_pred[e]), 2),
@@ -45,13 +44,14 @@ def executer_episode(env, politique, origine, destination, heure, jour, incident
                 })
         a = politique.choisir(env, etat)
         noeud, minute = env.noeud, env.minute
+        e_choisi = env.reseau.sortants[noeud][a]
         etat, r, fini, info = env.step(a)
         total_r += r
         troncons.append(info["troncon"])
         trajectoire += [(round(m, 3), info["troncon"], round(p, 4)) for m, p in info["trajectoire"]]
         if detail:
             decisions.append({"carrefour": int(noeud), "minute": round(minute, 2), "choix": int(a),
-                              "direction": DIRECTIONS[a], "troncon": int(info["troncon"]),
+                              "direction": env.reseau.nom_action(a, e_choisi), "troncon": int(info["troncon"]),
                               "duree": round(info["duree"], 2), "options": options,
                               "manoeuvre": info["manoeuvre"], "risque": int(info["risque"])})
     res = {"methode": politique.nom, "arrive": bool(info["arrive"]), "temps": float(info["temps_total"]),

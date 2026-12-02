@@ -10,13 +10,13 @@ class TrafficEnv:
     """
     État (normalisé min-max dans [0, 1]) :
       - position courante, destination, écart, heure (sin/cos)
-      - pour chacune des 4 routes sortantes (N, E, S, O) :
+      - pour chacune des K routes sortantes (grille : N, E, S, O ; OSM : jusqu'à 6, triées par cap) :
         valide, mène à la destination, carrefour déjà visité, temps actuel du tronçon,
         temps restant en vitesse libre depuis le carrefour suivant,
         temps restant estimé avec le trafic actuel,
         [+ avec ANN : temps prédit à t+5 du tronçon, temps restant estimé avec les prédictions],
         ralentissement du virage, points de risque de la manoeuvre
-    Action : index de la route sortante (0=N, 1=E, 2=S, 3=O), les actions invalides sont masquées.
+    Action : index de la route sortante, les actions invalides (route absente, demi-tour) sont masquées.
     Récompense : -(minutes passées, virage compris) - poids x risque, + bonus à l'arrivée, - pénalité si revisite.
     """
 
@@ -32,12 +32,13 @@ class TrafficEnv:
         # Bornes min-max : le BPR est plafonné à 12 x t_libre, donc aucun temps de tronçon n'est écrêté
         self.t_norm = float(self.reseau.t_libre.max() * 12 + self.reseau.delai_max)
         self.c_norm = self.reseau.cout_libre_max * 4
-        self.prior = np.zeros(NB_ACTIONS)
-        self.nb_actions = NB_ACTIONS
+        self.nb_actions = getattr(self.reseau, "nb_actions", NB_ACTIONS)
+        self.prior = np.zeros(self.nb_actions)
+        self.osm = getattr(self.reseau, "source", "grille") == "osm"
+        self._jour_courant, self._episodes_jour = None, 0
 
-    @staticmethod
-    def dim_etat_pour(utiliser_ann):
-        return 8 + NB_ACTIONS * (10 if utiliser_ann else 8)
+    def dim_etat_pour(self, utiliser_ann):
+        return 8 + self.nb_actions * (10 if utiliser_ann else 8)
 
     @property
     def dim_etat(self):
@@ -48,11 +49,13 @@ class TrafficEnv:
         cle = (graine, tuple((i.troncon, i.debut, i.duree, round(i.reduction, 3)) for i in incidents_manuels))
         if cle not in self._cache:
             j = generer_journee(self.reseau, graine, incidents_manuels)
-            if self.predicteur is not None:
-                j.predictions = self.predicteur.predire_journee(self.reseau, j)
-            else:
+            if self.predicteur is None:
                 j.predictions = j.temps.copy()
-            if len(self._cache) > 60:
+            elif self.osm:   # réseau réel : prédictions calculées minute par minute, à la demande
+                j.predictions = self.predicteur.predictions_paresseuses(self.reseau, j)
+            else:
+                j.predictions = self.predicteur.predire_journee(self.reseau, j)
+            if len(self._cache) >= self.p.get("cache_journees", 61):
                 self._cache.pop(next(iter(self._cache)))
             self._cache[cle] = j
         return self._cache[cle]
@@ -69,9 +72,16 @@ class TrafficEnv:
 
     # ------------------------------------------------------------ scénarios
     def tirer_od(self, rng=None):
-        """Origine et destination éloignées d'au moins distance_min_od carrefours (Manhattan)."""
+        """Origine et destination éloignées d'au moins distance_min_od carrefours (Manhattan) sur la grille,
+        de distance_min_m à distance_max_m à vol d'oiseau sur le réseau réel."""
         rng = rng or self.rng
-        R, dmin = self.reseau, self.p.get("distance_min_od", 1)
+        R = self.reseau
+        if self.osm:
+            while True:
+                o, d = (int(x) for x in rng.integers(R.nb_noeuds, size=2))
+                if self.p["distance_min_m"] <= R.distance_m(o, d) <= self.p["distance_max_m"]:
+                    return o, d
+        dmin = self.p.get("distance_min_od", 1)
         while True:
             o, d = (int(x) for x in rng.integers(R.nb_noeuds, size=2))
             (r1, c1), (r2, c2) = R.position(o), R.position(d)
@@ -95,7 +105,14 @@ class TrafficEnv:
         self.origine, self.destination = int(origine), int(destination)
         if heure is None:
             heure = self.tirer_heure()
-        jour = self.jours[int(self.rng.integers(len(self.jours)))] if jour is None else jour
+        if jour is None:
+            # Grille : nouvelle journée à chaque épisode. OSM : la même journée sert à plusieurs épisodes
+            # d'affilée (générer une journée de 5 200 tronçons coûte quelques secondes et ~150 Mo).
+            if self._jour_courant is None or self._episodes_jour >= self.p.get("episodes_par_journee", 1):
+                self._jour_courant = self.jours[int(self.rng.integers(len(self.jours)))]
+                self._episodes_jour = 0
+            self._episodes_jour += 1
+            jour = self._jour_courant
         self.j = self.journee(jour, incidents_manuels)
         self.minute = float(heure * 60)
         self.minute_depart = self.minute
@@ -113,10 +130,8 @@ class TrafficEnv:
         return [int(a) for a in np.flatnonzero(self.masque())]
 
     def masque(self):
-        """Routes autorisées : elles existent (sens unique respecté) et ne ramènent pas en arrière."""
-        interdit = self.precedent if self.reseau_demi_tour_interdit else None
-        return np.array([e is not None and (interdit is None or self.reseau.v[e] != interdit)
-                         for e in self.reseau.sortants[self.noeud]])
+        """Routes autorisées : elles existent (sens unique respecté) et ne font pas demi-tour."""
+        return self.reseau.masque_sortie(self.entrant, self.noeud)
 
     @property
     def reseau_demi_tour_interdit(self):
@@ -188,21 +203,27 @@ class TrafficEnv:
     # ------------------------------------------------------------ état
     def etat(self):
         R = self.reseau
-        r, c = R.position(self.noeud)
-        rd, cd = R.position(self.destination)
-        L, C = R.lignes - 1, R.colonnes - 1
         h = 2 * np.pi * (self.minute % 1440) / 1440
-        base = [c / C, r / L, cd / C, rd / L, (cd - c) / C / 2 + .5, (rd - r) / L / 2 + .5,
-                (np.sin(h) + 1) / 2, (np.cos(h) + 1) / 2]
+        if self.osm:
+            x, y = R.position_norm(self.noeud)
+            xd, yd = R.position_norm(self.destination)
+            base = [x, y, xd, yd, (xd - x) / 2 + .5, (yd - y) / 2 + .5]
+        else:
+            r, c = R.position(self.noeud)
+            rd, cd = R.position(self.destination)
+            L, C = R.lignes - 1, R.colonnes - 1
+            base = [c / C, r / L, cd / C, rd / L, (cd - c) / C / 2 + .5, (rd - r) / L / 2 + .5]
+        base += [(np.sin(h) + 1) / 2, (np.cos(h) + 1) / 2]
+        # Coût restant une fois chaque tronçon parcouru (réseau réel : demi-tours interdits respectés)
         t_act = self.temps_actuels()
-        cout_act = R.cout_vers(t_act, self.destination)
+        cout_act = R.couts_apres_troncons(t_act, self.destination)
         if self.utiliser_ann:
             t_pred = self.temps_predits()
-            cout_pred = R.cout_vers(t_pred, self.destination)
+            cout_pred = R.couts_apres_troncons(t_pred, self.destination)
         # A priori pour le DQN résiduel : -(temps du tronçon + temps restant) estimé par Dijkstra,
         # sur les prédictions ANN si l'agent y a accès, sinon sur le trafic actuel
         t_ref, c_ref = (t_pred, cout_pred) if self.utiliser_ann else (t_act, cout_act)
-        self.prior = np.zeros(NB_ACTIONS)
+        self.prior = np.zeros(self.nb_actions)
         feats = []
         autorise = self.masque()
         ps, vmax = config.SECURITE, max(config.VIRAGES.values()) / 60
@@ -213,12 +234,12 @@ class TrafficEnv:
             v = R.v[e]
             _, ralenti, risque = self.manoeuvre(a)
             # A priori : temps (virage compris) + coût de sécurité de la manoeuvre immédiate
-            self.prior[a] = -(t_ref[e] + c_ref[v] + ralenti + ps["poids_min"] * risque)
+            self.prior[a] = -(t_ref[e] + c_ref[e] + ralenti + ps["poids_min"] * risque)
             f = [1.0, float(v == self.destination), float(v in self.visites),
-                 min(t_act[e] / self.t_norm, 1), min(R.cout_libre[v, self.destination] / self.c_norm, 1),
-                 min(cout_act[v] / self.c_norm, 1)]
+                 min(t_act[e] / self.t_norm, 1), min(R.cout_libre_apres(e, self.destination) / self.c_norm, 1),
+                 min(cout_act[e] / self.c_norm, 1)]
             if self.utiliser_ann:
-                f += [min(t_pred[e] / self.t_norm, 1), min(cout_pred[v] / self.c_norm, 1)]
+                f += [min(t_pred[e] / self.t_norm, 1), min(cout_pred[e] / self.c_norm, 1)]
             f += [ralenti / vmax, min(risque / config.RISQUE_MAX, 1)]
             feats += f
         return np.array(base + feats, dtype=np.float32)
