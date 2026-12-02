@@ -318,14 +318,16 @@ class ReseauOSM(Reseau):
             cap_fin.append(c1)
             longueur = float(d["length"])
             classe = d["classe"]
+            # Vitesse réellement pratiquée en trafic fluide : limite OSM x facteur (calé sur TomTom)
+            vitesse = float(d["vitesse_kmh"]) * P["facteur_vitesse"]
             dv = d_centre[v] - d_centre[u]
             sens = -1 if dv > 0.3 * longueur else (1 if dv < -0.3 * longueur else 0)
             axe = classe in P["classes_axe"]
             e = len(self.troncons)
             self.troncons.append({
                 "id": e, "u": u, "v": v, "direction": None, "longueur": longueur,
-                "vitesse_libre": float(d["vitesse_kmh"]), "capacite": float(d["capacite"]),
-                "voies": int(d["voies"]), "t_libre": longueur / (float(d["vitesse_kmh"]) / 3.6) / 60,
+                "vitesse_libre": vitesse, "capacite": float(d["capacite"]),
+                "voies": int(d["voies"]), "t_libre": longueur / (vitesse / 3.6) / 60,
                 "axe": axe, "classe": classe, "nom": d.get("nom", "") or "", "ref": d.get("ref", "") or "",
                 "sens_centre": sens, "sens_unique": bool(d.get("oneway", False)),
                 "attractivite": float(rng.uniform(0.8, 1.2) * (1.15 if axe else 1.0)),

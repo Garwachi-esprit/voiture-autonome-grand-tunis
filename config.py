@@ -62,6 +62,9 @@ RESEAU_OSM = {
     # Pôles d'attraction de la pointe du matin (centre-ville / médina et Lac), pour le sens « vers le centre »
     "centres": {"Medina - Bab Bhar": (36.7990, 10.1790), "Les Berges du Lac": (36.8340, 10.2330)},
     "cedez_base_s": 3,                          # carrefour sans feu ni stop : céder le passage à l'axe prioritaire
+    # Vitesse en trafic fluide = limite x 0,87 : avec les limites OSM brutes, nos temps libres étaient 13 % plus
+    # courts que ceux de TomTom (noTrafficTravelTimeInSeconds, 20 trajets, experiences/valider_tomtom.py)
+    "facteur_vitesse": 0.87,
 }
 
 # ---------------------------------------------------------------- Carrefours
@@ -168,9 +171,10 @@ EVALUATION = {"graines": [0, 1, 2], "episodes_test": 400}
 # ---------------------------------------------------------------- Réglages propres au réseau OSM
 # Appliqués par-dessus les valeurs de la grille par choisir_source("osm").
 DEMANDE_OSM = {
-    # Calibré par experiences/calibrer_osm.py : à 8 h un jour ouvré, temps de trajet moyen = 1,65 x temps libre
-    # (médiane 1,60 ; 40 trajets de 3-15 km, 3 jours). À 3 h du matin : 1,12 (feux, cédez, virages).
-    "facteur_demande": 0.929,     # multiplie taux_base et amplitude_pointe de la grille
+    # Calé sur TomTom par experiences/calibrer_osm.py : à 8 h un jour ouvré, congestion (temps / temps libre)
+    # = 1,42 sur les 20 trajets de validation, comme TomTom. À 3 h du matin : 1,12 (feux, cédez, virages).
+    # (Ancien réglage 0,929 : 1,65 x sur des trajets aléatoires, avec les vitesses OSM non corrigées.)
+    "facteur_demande": 0.741,     # multiplie taux_base et amplitude_pointe de la grille
     "incidents_par_jour": 150,    # ~5 200 tronçons : un incident touche une petite part du réseau
 }
 ENV_OSM = {

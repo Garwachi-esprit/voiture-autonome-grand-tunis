@@ -14,11 +14,11 @@ Environnement : `.venv312` (Python 3.12). `config.RESEAU["source"]` = `"grille"`
 ## Phase 2 : simulateur + ANN + agents sur OSM ✅
 - [x] Env générique (K actions, masque par virage, position normalisée, OD 3-15 km, journée réutilisée 20 épisodes)
 - [x] Coût restant par tronçon sur le graphe des virages (demi-tours interdits respectés) pour l'état, l'a priori et les GPS
-- [x] Demande calibrée : 8 h = 1,65 x temps libre (`python -m experiences.calibrer_osm`, facteur 0,929)
+- [x] Calage sur TomTom : vitesse fluide = limite x 0,87 ; demande x 0,741 -> congestion 8 h = 1,42 (`python -m experiences.calibrer_osm`)
 - [x] Historique (NPZ, 25 % des tronçons / 5 min) + ANN avec prédictions à la demande ; `--rapide` OK
 - [x] DQN, D3QN, D3QN résiduel avec ANN : `--rapide` OK ; comparaison `--rapide` OK ; grille inchangée (vérifié)
 - [x] `services/quota.py` (compteur SQLite) + `services/tomtom.py`
-- [x] Validation TomTom (20 trajets, départ jeudi 8 h) : sim/TomTom = 1,10 en moyenne, r = 0,89 ; temps libre 0,87 (r = 0,88)
+- [x] Validation TomTom (20 trajets, départ jeudi 8 h) : sim/TomTom = 1,00 (médiane 1,02), r = 0,86 ; temps libre 1,00 ; congestion 1,42 / 1,42
 - [ ] Entraînements complets (à lancer par l'utilisateur, voir README)
 
 ## Phase 3 : API backend
