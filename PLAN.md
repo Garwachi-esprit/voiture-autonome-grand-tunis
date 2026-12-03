@@ -19,7 +19,9 @@ Environnement : `.venv312` (Python 3.12). `config.RESEAU["source"]` = `"grille"`
 - [x] DQN, D3QN, D3QN résiduel avec ANN : `--rapide` OK ; comparaison `--rapide` OK ; grille inchangée (vérifié)
 - [x] `services/quota.py` (compteur SQLite) + `services/tomtom.py`
 - [x] Validation TomTom (20 trajets, départ jeudi 8 h) : sim/TomTom = 1,00 (médiane 1,02), r = 0,86 ; temps libre 1,00 ; congestion 1,42 / 1,42
-- [ ] Entraînements complets (à lancer par l'utilisateur, voir README)
+- [x] Entraînements complets : historique 21 j, ANN (R² 0,997), D3QN résiduel + ANN x 3 graines (3000 épisodes)
+- [x] Comparaison complète (400 trajets) : agent 17,84 min vs Dijkstra recalcul 17,47 (-2,5 %) ; oracle 17,30 (marge ~1 %)
+- [x] Scénario perturbé (`--scenario perturbe`) : agent 20,25 vs recalcul 19,88 ; oracle seulement 0,96 % devant -> pas d'affinage
 
 ## Phase 3 : API backend ✅
 - [x] `.env` (TOMTOM_KEY, ORS_KEY) ; quotas journaliers SQLite (TomTom 2000, ORS itinéraires 1800, ORS géocodage 2800) ; cache 10 min
@@ -29,9 +31,15 @@ Environnement : `.venv312` (Python 3.12). `config.RESEAU["source"]` = `"grille"`
 - [x] Itinéraire IA (D3QN résiduel, poids du risque selon le profil) chronométré par TomTom sur le tracé imposé
 - [x] Carte web `app/static/osm.html` (`python -m app.serveur --source osm`) ; 10 tests pytest (appels externes simulés)
 - Constat : TomTom Traffic Flow ne couvre pas la Tunisie (« Point too far », même sur l'A1) -> désactivé automatiquement
+- Constat : Traffic Incidents non plus (0 sur le Grand Tunis, 114 sur Paris au même moment) -> `API["incidents_tomtom"] = False`
+- [x] Appariement : premier / dernier tronçons rognés au départ / à l'arrivée réels (+10-13 % -> +3-6 % vs TomTom)
 
-## Phase 4 : application Flutter (`mobile/`, tn.esprit.voitureautonome)
-- [ ] Recherche -> cartes d'itinéraires -> carte -> Démarrer (suivi ou appli de navigation), re-vérification 3 min
+## Phase 4 : application Flutter (`mobile/`, tn.esprit.voitureautonome) ✅ (Android)
+- [x] Recherche (autocomplétion /api/lieux, Ma position) -> carte + cartes d'itinéraires (profil modifiable) -> Démarrer
+      (suivi GPS + prochaine instruction, ou appli de navigation), re-vérification /api/suivi toutes les 3 min
+- [x] Réglages : adresse du serveur modifiable + « Tester la connexion » ; `flutter analyze` propre, 6 tests
+- [x] APK release `mobile/VoitureAutonome.apk` ; `lancer_serveur.bat` ; guide `mobile/INSTALL_TELEPHONE.md`
+- [ ] Test sur téléphone réel (utilisateur)
 
 ## Phase 5 : documentation
 - [ ] README (FR) : installation, `.env`, ordre d'exécution, architecture, reste à faire pour iOS
