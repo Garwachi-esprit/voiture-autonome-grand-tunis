@@ -208,6 +208,10 @@ API = {
     "scenarios_ann": 4,                        # journées simulées du même jour de semaine (jumeau numérique)
     "graine_scenarios": 7000,                  # graines 7000 + 7 i + jour_semaine (jamais vues à l'entraînement)
     "points_flux_ia": 3,                       # appels Traffic Flow pour estimer le trafic réel sur l'itinéraire IA
+    # Traffic Incidents : vérifié le 03/12/2026, 0 incident sur l'emprise du Grand Tunis (et sur Alger) au même
+    # moment que 114 sur Paris : la Tunisie n'est pas couverte, comme Traffic Flow. Désactivé (aucun appel) ;
+    # remettre True si TomTom étend sa couverture.
+    "incidents_tomtom": False,
 }
 
 # ---------------------------------------------------------------- Risque d'un itinéraire réel (API)

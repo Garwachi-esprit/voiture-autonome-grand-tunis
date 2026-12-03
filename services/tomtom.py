@@ -94,7 +94,10 @@ CHAMPS_INCIDENTS = ("{incidents{type,geometry{type,coordinates},properties{iconC
 
 
 def incidents(bbox=None):
-    """Incidents en cours sur l'emprise du Grand Tunis (Traffic Incident Details v5). Liste de features."""
+    """Incidents en cours sur l'emprise du Grand Tunis (Traffic Incident Details v5). Liste de features.
+    Liste vide sans appel si config.API["incidents_tomtom"] est faux (Tunisie non couverte)."""
+    if not config.API.get("incidents_tomtom", True) and bbox is None:
+        return []
     bbox = bbox or config.API["bbox"]
     params = {"bbox": ",".join(f"{x:.3f}" for x in bbox), "fields": CHAMPS_INCIDENTS, "language": "fr-FR",
               "timeValidityFilter": "present"}

@@ -160,6 +160,23 @@ class Correspondance:
             i = j + 1
         return chemin
 
+    def fractions(self, points, troncons):
+        """Part de chaque tronçon réellement parcourue : le trajet commence et finit en général au milieu d'un
+        tronçon, compter le premier et le dernier en entier allonge la longueur reconnue (~10 %)."""
+        if not troncons or len(points) < 2:
+            return [1.0] * len(troncons)
+        xy = self.projeter([points[0], points[-1]])
+        e0, e1 = troncons[0], troncons[-1]
+        l0, l1 = self.lignes[e0], self.lignes[e1]
+        s0 = l0.project(Point(xy[0])) / max(l0.length, 1e-9)
+        s1 = l1.project(Point(xy[1])) / max(l1.length, 1e-9)
+        fr = [1.0] * len(troncons)
+        if len(troncons) == 1:
+            fr[0] = max(s1 - s0, 0.0)
+        else:
+            fr[0], fr[-1] = 1.0 - s0, s1
+        return [float(min(max(f, 0.01), 1.0)) for f in fr]
+
     def _cap_local(self, e, p):
         ligne = self.lignes[e]
         s = ligne.project(Point(p))

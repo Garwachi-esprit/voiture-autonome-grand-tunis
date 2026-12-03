@@ -94,39 +94,42 @@ class ServiceItineraires:
     def _minute(depart):
         return depart.hour * 60 + depart.minute
 
-    def prevoir(self, troncons, depart):
-        """Statistiques du modèle sur une suite de tronçons : temps maintenant, ratios prévus, proba bouchon."""
+    def prevoir(self, troncons, depart, fractions=None):
+        """Statistiques du modèle sur une suite de tronçons : temps maintenant, ratios prévus, proba bouchon.
+        fractions : part parcourue de chaque tronçon (premier et dernier tronçons souvent partiels)."""
         if not troncons:
             return None
         m0 = self._minute(depart)
         t = np.asarray(troncons)
+        w = np.ones(len(t)) if fractions is None else np.asarray(fractions, dtype=float)
         js = self.journees(depart)
         T = js[0].nb_minutes - 1
         with self.verrou:
-            maintenant = np.array([float(j.temps[min(m0, T), t].sum()) for j in js])
-            prevu = {h: np.array([float(j.predictions[min(m0 + h - config.HORIZON_PRED, T), t].sum()) for j in js])
+            maintenant = np.array([float((j.temps[min(m0, T), t] * w).sum()) for j in js])
+            prevu = {h: np.array([float((j.predictions[min(m0 + h - config.HORIZON_PRED, T), t] * w).sum()) for j in js])
                      for h in HORIZONS}
             echant = []
             for j in js:
                 for decalage in (0, 5, 10):
                     m = min(m0 + decalage, T)
-                    statique = float(j.temps[m, t].sum())
+                    statique = float((j.temps[m, t] * w).sum())
                     reel = 0.0
-                    for e in t:
-                        reel += _temps_parcours(self.R, j, int(e), m + reel)
+                    for e, we in zip(t, w):
+                        reel += we * _temps_parcours(self.R, j, int(e), m + reel)
                     echant.append(reel > RR["seuil_bouchon"] * statique)
         return {"maintenant_min": float(maintenant.mean()),
                 "ratio": {h: float(prevu[h].mean() / maintenant.mean()) for h in HORIZONS},
                 "proba_bouchon": float(np.mean(echant)),
-                "libre_min": float(self.R.t_libre[t].sum())}
+                "libre_min": float((self.R.t_libre[t] * w).sum())}
 
     # ------------------------------------------------------------ risque
     def _controle_proche(self, lat, lon):
         n, d = self.R.noeud_proche(lat, lon)
         return self.R.controle[n]["type"] if d <= RR["rayon_carrefour_m"] else "aucun_osm"
 
-    def evaluer_risque(self, troncons, points, instructions=None, sections=(), incidents=(), pluie=None):
+    def evaluer_risque(self, troncons, points, instructions=None, sections=(), incidents=(), pluie=None, fractions=None):
         ps = config.SECURITE
+        fr = dict(zip(range(len(troncons)), fractions or [1.0] * len(troncons)))
         raisons, manoeuvre_pts, gauches_sans_feu = [], 0.0, 0
 
         def ajouter(typ, pts, detail, lat=None, lon=None, manoeuvre=False):
@@ -171,7 +174,8 @@ class ServiceItineraires:
                     detail += " (après un stop / cédez-le-passage)"
                 ajouter("virage" if not sans_feu else "virage_gauche_sans_feu", r, detail, lat, lon, True)
 
-        km_axe = sum(self.R.longueur[e] for e in troncons if self.R.troncons[e]["classe"] in RR["classes_axe"]) / 1000
+        km_axe = sum(self.R.longueur[e] * fr[i] for i, e in enumerate(troncons)
+                     if self.R.troncons[e]["classe"] in RR["classes_axe"]) / 1000
         if km_axe > 0:
             ajouter("grands_axes", RR["axe_par_km"] * km_axe, f"{km_axe:.1f} km sur routes nationales / primaires")
 
@@ -209,7 +213,7 @@ class ServiceItineraires:
                     f"Pluie ({pluie:.1f} mm/h) : chaussée glissante, manoeuvres plus risquées")
 
         total = sum(r["points"] for r in raisons)
-        km = max(sum(self.R.longueur[e] for e in troncons) / 1000, distance_trace(points) / 1000, 0.1)
+        km = max(sum(self.R.longueur[e] * fr[i] for i, e in enumerate(troncons)) / 1000, distance_trace(points) / 1000, 0.1)
         par10 = 10 * total / km
         s1, s2 = RR["seuils_par_10km"]
         niveau = "faible" if par10 < s1 else "moyen" if par10 < s2 else "eleve"
@@ -353,6 +357,7 @@ class ServiceItineraires:
         pluie = meteo.pluie_mm_h(depart)
         for r in routes:
             r["troncons"], r["couverture_osm"] = self.corr.troncons(r["points"])
+            r["fractions"] = self.corr.fractions(r["points"], r["troncons"])
         try:
             ia = self.itineraire_ia(o, d, depart, profil, est_maintenant)
             ia["couverture_osm"] = 1.0
@@ -362,7 +367,7 @@ class ServiceItineraires:
         if not routes:
             raise ErreurItineraire("aucun itinéraire disponible (" + " ; ".join(avertissements) + ")")
 
-        stats_par_route = {r["id"]: self.prevoir(r["troncons"], depart) for r in routes}
+        stats_par_route = {r["id"]: self.prevoir(r["troncons"], depart, r.get("fractions")) for r in routes}
         # Ancrage : rapport (durée TomTom réelle / durée du modèle) observé sur les itinéraires TomTom de la même
         # requête ; sert à mettre au niveau réel une durée qui n'a pas de mesure TomTom (itinéraire IA sans flux)
         ancres = [r["duree_trafic_s"] / (s["maintenant_min"] * 60) for r in routes
@@ -383,12 +388,13 @@ class ServiceItineraires:
             r["proba_bouchon"] = round(stats["proba_bouchon"], 2) if stats else None
             r["risque"] = self.evaluer_risque(r["troncons"], r["points"],
                                               None if r["id"] == "ia" else r["instructions"],
-                                              r["sections"], incidents, pluie)
+                                              r["sections"], incidents, pluie, r.get("fractions"))
             r["gauches_sans_feu"] = r["risque"]["gauches_sans_feu"]
             duree = r["duree_prevue_s"]["5"] or r["duree_maintenant_s"] or 0
             r["cout_profil"] = round(duree / 60 + config.PROFILS[profil] * r["risque"]["points"], 2)
             r["polyline"] = [[round(la, 6), round(lo, 6)] for la, lo in r.pop("points")]
             r.pop("sections")
+            r.pop("fractions", None)
         meilleur = min(routes, key=lambda r: r["cout_profil"])
         for r in routes:
             r["recommandee"] = r is meilleur
