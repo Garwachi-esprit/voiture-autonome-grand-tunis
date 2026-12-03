@@ -61,11 +61,13 @@ class _ResultatsEcranState extends State<ResultatsEcran> {
       final r = await widget.reglages.api.itineraires(widget.depart.position, widget.arrivee.position, _profil);
       if (!mounted) return;
       final reco = r.itineraires.indexWhere((i) => i.recommandee);
+      final carteDejaAffichee = _resultat != null;
       setState(() {
         _resultat = r;
         _choisi = reco < 0 ? 0 : reco;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _cadrer());
+      // Premier affichage : cadrage par initialCameraFit (un fitCamera dans onMapReady laisse les tuiles vides)
+      if (carteDejaAffichee) WidgetsBinding.instance.addPostFrameCallback((_) => _cadrer());
     } on ApiException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
     } finally {
@@ -73,14 +75,19 @@ class _ResultatsEcranState extends State<ResultatsEcran> {
     }
   }
 
-  void _cadrer() {
+  CameraFit? _cadrage() {
     final r = _resultat;
-    if (r == null) return;
+    if (r == null) return null;
     final pts = [for (final i in r.itineraires) ...i.points];
-    if (pts.length < 2) return;
+    if (pts.length < 2) return null;
+    return CameraFit.bounds(bounds: LatLngBounds.fromPoints(pts), padding: const EdgeInsets.fromLTRB(32, 32, 32, 280));
+  }
+
+  void _cadrer() {
+    final c = _cadrage();
+    if (c == null) return;
     try {
-      _carte.fitCamera(CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints(pts), padding: const EdgeInsets.fromLTRB(32, 32, 32, 280)));
+      _carte.fitCamera(c);
     } catch (_) {
       // carte pas encore affichée
     }
@@ -164,7 +171,7 @@ class _ResultatsEcranState extends State<ResultatsEcran> {
         options: MapOptions(
           initialCenter: widget.depart.position,
           initialZoom: 12,
-          onMapReady: _cadrer,
+          initialCameraFit: _cadrage(),
         ),
         children: [
           coucheOsm(),

@@ -15,6 +15,18 @@ import 'resultats.dart' show attributionOsm, coucheOsm;
 
 const periodeVerification = Duration(minutes: 3);
 
+IconData iconeInstruction(String? texte) {
+  final t = (texte ?? '').toLowerCase();
+  if (t.contains('arriv')) return Icons.flag;
+  if (t.contains('rond-point')) return Icons.roundabout_right;
+  if (t.contains('demi-tour')) return Icons.u_turn_left;
+  if (t.contains('légèrement à gauche') || t.contains('serrez à gauche')) return Icons.turn_slight_left;
+  if (t.contains('légèrement à droite') || t.contains('serrez à droite')) return Icons.turn_slight_right;
+  if (t.contains('gauche')) return Icons.turn_left;
+  if (t.contains('droite')) return Icons.turn_right;
+  return Icons.straight;
+}
+
 class NavigationEcran extends StatefulWidget {
   const NavigationEcran({
     super.key,
@@ -163,7 +175,7 @@ class _NavigationEcranState extends State<NavigationEcran> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(children: [
-              const Icon(Icons.turn_right, color: Colors.white, size: 36),
+              Icon(iconeInstruction(e?.arrive == true ? 'arrivé' : e?.prochaine?.texte), color: Colors.white, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
