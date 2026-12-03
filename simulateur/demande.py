@@ -19,6 +19,7 @@ class Incident:
     duree: int          # minutes
     reduction: float    # part de capacité perdue (0-1)
     manuel: bool = False
+    montee: int = None  # minutes pour que le bouchon se forme (None : valeur de config.DEMANDE)
 
     def to_dict(self):
         return {"troncon": self.troncon, "debut": self.debut, "duree": self.duree,
@@ -58,7 +59,39 @@ def profil_horaire(heures, sens, weekend, p=config.DEMANDE):
     return (p["taux_base"] + amp * (matin + soir)) * nuit
 
 
+def journee_perturbee(graine, p=config.DEMANDE):
+    sc = p.get("scenario", "normal")
+    return sc == "perturbe" or (sc == "mixte" and graine % 2 == 1)
+
+
+def _parametres_perturbes(p):
+    s = config.SCENARIO_PERTURBE
+    return dict(p, incidents_par_jour=int(round(p["incidents_par_jour"] * s["facteur_incidents"])),
+                incident_duree_min=s["incident_duree_min"], amplitude_pointe=p["amplitude_pointe"] * s["facteur_pointe"])
+
+
+def _coupures_soudaines(reseau, graine, fen):
+    """Chutes de capacité brutales sur les grands axes (tirage séparé : la journée normale reste identique)."""
+    s = config.SCENARIO_PERTURBE
+    rng = np.random.default_rng(30_000 + graine)
+    rang = getattr(reseau, "rang", None)
+    axes = np.flatnonzero(rang <= s["coupure_rang_max"]) if rang is not None else np.arange(reseau.nb_troncons)
+    out = []
+    for _ in range(s["coupures_par_jour"]):
+        if rng.random() < s["part_coupures_pointe"]:
+            a, b = fen[int(rng.integers(len(fen)))]
+            debut = int(rng.uniform(a - 0.5, b) * 60)
+        else:
+            debut = int(rng.integers(6 * 60, 21 * 60))
+        out.append(Incident(troncon=int(rng.choice(axes)), debut=debut, duree=int(rng.integers(*s["coupure_duree_min"])),
+                            reduction=float(rng.uniform(*s["coupure_reduction"])), montee=s["coupure_montee_min"]))
+    return out
+
+
 def generer_journee(reseau, graine, incidents_manuels=(), p=config.DEMANDE):
+    perturbee = journee_perturbee(graine, p)
+    if perturbee:
+        p = _parametres_perturbes(p)
     rng = np.random.default_rng(10_000 + graine)
     T, E = p["minutes_par_jour"], reseau.nb_troncons
     jour = graine % 7
@@ -67,7 +100,7 @@ def generer_journee(reseau, graine, incidents_manuels=(), p=config.DEMANDE):
     sens = np.array([t["sens_centre"] for t in reseau.troncons], dtype=float)
     attract = np.array([t["attractivite"] for t in reseau.troncons])
 
-    taux = profil_horaire(heures, sens, weekend) * attract[None, :]
+    taux = profil_horaire(heures, sens, weekend, p) * attract[None, :]
     # Niveau général du jour (certains jours sont plus chargés)
     taux *= rng.uniform(0.9, 1.1)
 
@@ -94,12 +127,14 @@ def generer_journee(reseau, graine, incidents_manuels=(), p=config.DEMANDE):
             duree=int(rng.integers(*p["incident_duree_min"])),
             reduction=float(rng.uniform(*p["incident_reduction"])),
         ))
+    if perturbee:
+        incidents += _coupures_soudaines(reseau, graine, fen)
     incidents += list(incidents_manuels)
 
     facteur_cap = np.ones((T, E))
     flag = np.zeros((T, E), dtype=bool)
-    montee = p["incident_montee_min"]
     for inc in incidents:
+        montee = inc.montee or p["incident_montee_min"]
         t0, t1 = inc.debut, min(inc.debut + inc.duree, T)
         for t in range(t0, min(t1 + 5, T)):
             if t < t0 + montee:           # le bouchon se forme progressivement

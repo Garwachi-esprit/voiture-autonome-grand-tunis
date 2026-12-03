@@ -1,6 +1,10 @@
 """Étape 7 : comparaison finale sur des journées de test jamais vues.
 
-Usage : python -m experiences.comparer [--source grille|osm] [--rapide]
+Usage : python -m experiences.comparer [--source grille|osm] [--rapide] [--scenario normal|perturbe]
+                                      [--agents dqn_ann d3qn_ann d3qnr_ann d3qnr_ann_perturbe]
+Scénario perturbé (incidents x3,5, coupures soudaines, pointes +25 %) : sorties dans <résultats>/perturbe/.
+--agents : préfixes des fichiers de modèles (<préfixe>_g<graine>.pt) ; un préfixe hors AGENTS_ANN_RL
+(ex. d3qnr_ann_perturbe, affiné) est affiché avec son suffixe entre parenthèses.
 Sorties : resultats/comparaison_detail.csv, comparaison_resume.csv/.md, tests_statistiques.json, figures.
 """
 import argparse
@@ -42,6 +46,14 @@ def scenarios(env, n, graine=1234):
     return out
 
 
+def charger_agent(dossier, prefixe, graine):
+    ag = AgentDQN.charger(dossier / f"{prefixe}_g{graine}.pt")
+    if prefixe not in AGENTS_ANN_RL:   # variante (ex. affinée) : nom distinct des agents de référence
+        base = next((n for n in sorted(AGENTS_ANN_RL, key=len, reverse=True) if prefixe.startswith(n + "_")), None)
+        ag.nom = f"{ag.nom} ({prefixe[len(base) + 1:] if base else prefixe})"
+    return ag
+
+
 def evaluer(env, politique, specs, graine=None):
     lignes = []
     for k, (o, d, h, j) in enumerate(specs):
@@ -57,8 +69,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", choices=["grille", "osm"], default=config.RESEAU["source"])
     ap.add_argument("--rapide", action="store_true", help="quelques trajets, 1 graine (vérification)")
+    ap.add_argument("--scenario", choices=["normal", "perturbe"], default="normal")
+    ap.add_argument("--agents", nargs="+", default=AGENTS_ANN_RL, help="préfixes des modèles à évaluer")
     args = ap.parse_args()
     config.choisir_source(args.source)
+    config.choisir_scenario(args.scenario)
+    sortie = config.DOSSIER_RESULTATS if args.scenario == "normal" else config.DOSSIER_RESULTATS / args.scenario
+    sortie.mkdir(parents=True, exist_ok=True)
     if args.rapide:
         config.EVALUATION.update(graines=config.RAPIDE["graines"], episodes_test=config.RAPIDE["episodes_test"])
     R = creer_reseau()
@@ -72,13 +89,13 @@ def main():
         print("évaluation :", pol.nom)
         lignes += evaluer(env, pol, specs)
     for g in config.EVALUATION["graines"]:
-        pols = [AgentDQN.charger(M / f"{n}_g{g}.pt") for n in AGENTS_ANN_RL if (M / f"{n}_g{g}.pt").exists()]
+        pols = [charger_agent(M, n, g) for n in args.agents if (M / f"{n}_g{g}.pt").exists()]
         for pol in pols:
             print(f"évaluation : {pol.nom} (graine {g})")
             lignes += evaluer(env, pol, specs, g)
     df = pd.DataFrame(lignes)
     df["pointe"] = df.heure.between(7, 9.5) | df.heure.between(16.5, 19)
-    df.to_csv(config.DOSSIER_RESULTATS / "comparaison_detail.csv", index=False)
+    df.to_csv(sortie / "comparaison_detail.csv", index=False)
 
     # Résumé
     def resume(d):
@@ -89,9 +106,10 @@ def main():
                           "taux_arrivee": d.arrive.mean(), "etapes": d.etapes.mean(),
                           "risque_moyen": d.risque.mean(), "virages_gauche": d.gauches.mean(),
                           "virages_droite": d.droites.mean()})
-    res = df.groupby("methode").apply(resume, include_groups=False).reindex([m for m in ORDRE if m in df.methode.unique()])
-    res.to_csv(config.DOSSIER_RESULTATS / "comparaison_resume.csv")
-    with open(config.DOSSIER_RESULTATS / "comparaison_resume.md", "w", encoding="utf-8") as f:
+    res = df.groupby("methode").apply(resume, include_groups=False).reindex([m for m in ORDRE if m in df.methode.unique()]
+                                                                  + sorted(set(df.methode) - set(ORDRE)))
+    res.to_csv(sortie / "comparaison_resume.csv")
+    with open(sortie / "comparaison_resume.md", "w", encoding="utf-8") as f:
         f.write(res.round(3).to_markdown())
     print(res.round(3).to_string())
 
@@ -99,13 +117,18 @@ def main():
     piv = df.pivot_table(index="scenario", columns="methode", values="temps_penalise", aggfunc="mean")
     pivr = df.pivot_table(index="scenario", columns="methode", values="risque", aggfunc="mean")
     tests = {}
-    for a, b in [("Dijkstra recalcul (trafic actuel)", "D3QN résiduel avec ANN"),
-                 ("Dijkstra recalcul (trafic actuel)", "DQN avec ANN"),
-                 ("Dijkstra recalcul (trafic actuel)", "D3QN avec ANN"),
-                 ("Dijkstra trafic actuel", "D3QN résiduel avec ANN"),
-                 ("Dijkstra recalcul (prédictions ANN)", "D3QN résiduel avec ANN"),
-                 ("DQN avec ANN", "D3QN résiduel avec ANN"), ("D3QN avec ANN", "D3QN résiduel avec ANN"),
-                 ("Dijkstra recalcul (trafic actuel)", "Dijkstra recalcul (prédictions ANN)")]:
+    affines = sorted(set(df.methode) - set(ORDRE))
+    paires = ([("Dijkstra recalcul (trafic actuel)", "D3QN résiduel avec ANN"),
+                  ("Dijkstra recalcul (trafic actuel)", "DQN avec ANN"),
+                  ("Dijkstra recalcul (trafic actuel)", "D3QN avec ANN"),
+                  ("Dijkstra trafic actuel", "D3QN résiduel avec ANN"),
+                  ("Dijkstra recalcul (prédictions ANN)", "D3QN résiduel avec ANN"),
+                  ("DQN avec ANN", "D3QN résiduel avec ANN"), ("D3QN avec ANN", "D3QN résiduel avec ANN"),
+                  ("Dijkstra recalcul (trafic actuel)", "Dijkstra recalcul (prédictions ANN)"),
+                  ("Oracle (futur connu)", "Dijkstra recalcul (trafic actuel)")]
+               + [(r, m) for m in affines for r in ("Dijkstra recalcul (trafic actuel)",
+                                                     "Dijkstra recalcul (prédictions ANN)", "D3QN résiduel avec ANN")])
+    for a, b in paires:
         if a not in piv or b not in piv:
             continue
         x, y = piv[a].values, piv[b].values
@@ -122,14 +145,14 @@ def main():
     # Écart par graine (variabilité de l'entraînement)
     par_graine = df[df.graine.notna()].groupby(["methode", "graine"]).temps_penalise.mean().unstack().round(3)
     tests["par_graine"] = par_graine.to_dict()
-    with open(config.DOSSIER_RESULTATS / "tests_statistiques.json", "w", encoding="utf-8") as f:
+    with open(sortie / "tests_statistiques.json", "w", encoding="utf-8") as f:
         json.dump(tests, f, indent=2, ensure_ascii=False)
     print(json.dumps({k: v for k, v in tests.items() if k != "par_graine"}, indent=2, ensure_ascii=False))
     print(par_graine)
-    figures(df, res)
+    figures(df, res, sortie)
 
 
-def figures(df, res):
+def figures(df, res, sortie):
     # Barres : temps moyen ± écart-type
     fig, ax = plt.subplots(figsize=(11, 4.5))
     palette = {"DQN avec ANN": "#34a853", "D3QN avec ANN": "#0f9d58", "D3QN résiduel avec ANN": "#137333",
@@ -141,7 +164,7 @@ def figures(df, res):
     for i, v in enumerate(res.temps_moyen):
         ax.text(i, v + 0.3, f"{v:.2f}", ha="center", fontsize=8)
     fig.tight_layout()
-    fig.savefig(config.DOSSIER_RESULTATS / "comparaison_temps.png", dpi=120)
+    fig.savefig(sortie / "comparaison_temps.png", dpi=120)
 
     # Courbes de récompense par épisode (moyenne glissante)
     fig, ax = plt.subplots(figsize=(8, 4))
@@ -156,7 +179,7 @@ def figures(df, res):
     ax.set(title="Récompense par épisode (moy. glissante 100, moy. des graines)", xlabel="épisode", ylim=(-40, None))
     ax.legend()
     fig.tight_layout()
-    fig.savefig(config.DOSSIER_RESULTATS / "courbes_recompense.png", dpi=120)
+    fig.savefig(sortie / "courbes_recompense.png", dpi=120)
 
 
 if __name__ == "__main__":

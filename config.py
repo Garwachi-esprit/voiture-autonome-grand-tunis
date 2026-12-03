@@ -258,3 +258,28 @@ def choisir_source(source):
 
 
 choisir_source(RESEAU["source"])
+
+
+# ---------------------------------------------------------------- Scénario d'évaluation « perturbé »
+# Journées plus difficiles, où anticiper devrait payer : incidents x3,5 et plus longs, pointes +25 %,
+# et coupures soudaines (40-60 % de capacité perdue en 1 min) sur les grands axes, en plein trajet.
+# « mixte » : une journée sur deux (graine impaire) perturbée, pour l'affinage des agents.
+SCENARIO_PERTURBE = {
+    "facteur_incidents": 3.5,
+    "incident_duree_min": (45, 150),
+    "facteur_pointe": 1.25,
+    "coupures_par_jour": 60,
+    "coupure_reduction": (0.4, 0.6),
+    "coupure_duree_min": (20, 60),
+    "coupure_montee_min": 1,
+    "coupure_rang_max": 7,          # réseau OSM : autoroute .. secondaire (+ bretelles), voir reseau_osm.ORDRE_CLASSES
+    "part_coupures_pointe": 0.7,
+}
+SCENARIOS = ("normal", "perturbe", "mixte")
+
+
+def choisir_scenario(nom):
+    """À appeler après choisir_source (qui remet DEMANDE à zéro). « normal » ne change rien."""
+    if nom not in SCENARIOS:
+        raise ValueError(f"scénario inconnu : {nom!r}")
+    DEMANDE["scenario"] = nom
