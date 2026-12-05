@@ -3,9 +3,28 @@ __pycache__/
 .ipynb_checkpoints/
 .idea/
 .vscode/
-# Données simulées volumineuses (régénérées par python -m simulateur.historique)
-data/
+.pytest_cache/
 
+# Secrets : chaque utilisateur crée son propre .env à partir de .env.example
 .env
+
+# Environnements Python
 .venv/
-.venv312/
+.venv*/
+
+# Données : seuls le réseau routier et la calibration sont versionnés (le serveur en a besoin).
+# Le reste est régénéré : historique de trafic (python -m simulateur.historique --source osm),
+# cache des requêtes OSM, compteur de quotas des API.
+data/*
+!data/grand_tunis.graphml
+!data/calibration_tomtom.json
+
+# Journaux d'exécution
+*.log
+resultats/osm/logs/
+
+# Application mobile : sorties de compilation (l'APK est publié dans les Releases GitHub)
+*.apk
+mobile/build/
+mobile/.dart_tool/
+mobile/captures_emulateur.png

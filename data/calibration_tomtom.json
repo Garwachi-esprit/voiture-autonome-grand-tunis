@@ -1,0 +1,467 @@
+{
+  "source": "TomTom Routing calculateRoute (traffic=true, computeTravelTimeFor=all)",
+  "demande_le": "2026-12-02T20:58:14+01:00",
+  "depart": "2026-12-03T08:00:00+01:00",
+  "trajets": [
+    {
+      "origine": "Bab Bhar",
+      "destination": "Aéroport Tunis-Carthage",
+      "noeud_o": 1119,
+      "noeud_d": 2377,
+      "coord_o": [
+        36.799448,
+        10.178517
+      ],
+      "coord_d": [
+        36.84594,
+        10.216333
+      ],
+      "lengthInMeters": 7623,
+      "travelTimeInSeconds": 807,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 659,
+      "historicTrafficTravelTimeInSeconds": 807,
+      "liveTrafficIncidentsTravelTimeInSeconds": 807,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:13:27+01:00"
+    },
+    {
+      "origine": "Ariana",
+      "destination": "Ben Arous",
+      "noeud_o": 1358,
+      "noeud_d": 242,
+      "coord_o": [
+        36.862266,
+        10.195593
+      ],
+      "coord_d": [
+        36.754599,
+        10.221201
+      ],
+      "lengthInMeters": 16685,
+      "travelTimeInSeconds": 1359,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 958,
+      "historicTrafficTravelTimeInSeconds": 1359,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1359,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:22:39+01:00"
+    },
+    {
+      "origine": "La Marsa",
+      "destination": "Bab Bhar",
+      "noeud_o": 794,
+      "noeud_d": 1119,
+      "coord_o": [
+        36.876457,
+        10.326379
+      ],
+      "coord_d": [
+        36.799448,
+        10.178517
+      ],
+      "lengthInMeters": 17421,
+      "travelTimeInSeconds": 1501,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1146,
+      "historicTrafficTravelTimeInSeconds": 1501,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1501,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:25:01+01:00"
+    },
+    {
+      "origine": "La Manouba",
+      "destination": "Les Berges du Lac",
+      "noeud_o": 2085,
+      "noeud_d": 835,
+      "coord_o": [
+        36.809092,
+        10.092163
+      ],
+      "coord_d": [
+        36.8339,
+        10.230016
+      ],
+      "lengthInMeters": 15967,
+      "travelTimeInSeconds": 1947,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1026,
+      "historicTrafficTravelTimeInSeconds": 1947,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1947,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:32:27+01:00"
+    },
+    {
+      "origine": "Le Bardo",
+      "destination": "Ariana",
+      "noeud_o": 2238,
+      "noeud_d": 1358,
+      "coord_o": [
+        36.808218,
+        10.14235
+      ],
+      "coord_d": [
+        36.862266,
+        10.195593
+      ],
+      "lengthInMeters": 10359,
+      "travelTimeInSeconds": 1481,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 929,
+      "historicTrafficTravelTimeInSeconds": 1481,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1481,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:24:41+01:00"
+    },
+    {
+      "origine": "Ezzahra",
+      "destination": "Bab Bhar",
+      "noeud_o": 356,
+      "noeud_d": 1119,
+      "coord_o": [
+        36.745962,
+        10.307818
+      ],
+      "coord_d": [
+        36.799448,
+        10.178517
+      ],
+      "lengthInMeters": 17512,
+      "travelTimeInSeconds": 1872,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1230,
+      "historicTrafficTravelTimeInSeconds": 1872,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1872,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:31:12+01:00"
+    },
+    {
+      "origine": "El Mourouj",
+      "destination": "Cité Ennasr",
+      "noeud_o": 461,
+      "noeud_d": 1555,
+      "coord_o": [
+        36.729526,
+        10.21064
+      ],
+      "coord_d": [
+        36.860042,
+        10.162947
+      ],
+      "lengthInMeters": 19326,
+      "travelTimeInSeconds": 2148,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1229,
+      "historicTrafficTravelTimeInSeconds": 2148,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2148,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:35:48+01:00"
+    },
+    {
+      "origine": "Denden",
+      "destination": "Mégrine",
+      "noeud_o": 1980,
+      "noeud_d": 536,
+      "coord_o": [
+        36.802245,
+        10.108543
+      ],
+      "coord_d": [
+        36.770334,
+        10.231599
+      ],
+      "lengthInMeters": 17545,
+      "travelTimeInSeconds": 1683,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1343,
+      "historicTrafficTravelTimeInSeconds": 1683,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1683,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:28:03+01:00"
+    },
+    {
+      "origine": "La Goulette",
+      "destination": "Le Bardo",
+      "noeud_o": 1018,
+      "noeud_d": 2238,
+      "coord_o": [
+        36.816724,
+        10.304759
+      ],
+      "coord_d": [
+        36.808218,
+        10.14235
+      ],
+      "lengthInMeters": 18482,
+      "travelTimeInSeconds": 1608,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1266,
+      "historicTrafficTravelTimeInSeconds": 1608,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1608,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:26:48+01:00"
+    },
+    {
+      "origine": "Hammam-Lif",
+      "destination": "Les Berges du Lac",
+      "noeud_o": 93,
+      "noeud_d": 835,
+      "coord_o": [
+        36.728215,
+        10.337846
+      ],
+      "coord_d": [
+        36.8339,
+        10.230016
+      ],
+      "lengthInMeters": 25436,
+      "travelTimeInSeconds": 2062,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1337,
+      "historicTrafficTravelTimeInSeconds": 2062,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2062,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:34:22+01:00"
+    },
+    {
+      "origine": "Tebourba",
+      "destination": "Le Bardo",
+      "noeud_o": 2489,
+      "noeud_d": 2238,
+      "coord_o": [
+        36.830362,
+        9.841441
+      ],
+      "coord_d": [
+        36.808218,
+        10.14235
+      ],
+      "lengthInMeters": 31168,
+      "travelTimeInSeconds": 2854,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 2206,
+      "historicTrafficTravelTimeInSeconds": 2854,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2854,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:47:34+01:00"
+    },
+    {
+      "origine": "Raoued",
+      "destination": "Bab Bhar",
+      "noeud_o": 2006,
+      "noeud_d": 1119,
+      "coord_o": [
+        36.93564,
+        10.180042
+      ],
+      "coord_d": [
+        36.799448,
+        10.178517
+      ],
+      "lengthInMeters": 17196,
+      "travelTimeInSeconds": 2205,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1226,
+      "historicTrafficTravelTimeInSeconds": 2205,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2205,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:36:45+01:00"
+    },
+    {
+      "origine": "Carthage",
+      "destination": "Montplaisir",
+      "noeud_o": 1306,
+      "noeud_d": 1984,
+      "coord_o": [
+        36.854339,
+        10.31944
+      ],
+      "coord_d": [
+        36.817507,
+        10.192953
+      ],
+      "lengthInMeters": 15752,
+      "travelTimeInSeconds": 1213,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 923,
+      "historicTrafficTravelTimeInSeconds": 1213,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1213,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:20:13+01:00"
+    },
+    {
+      "origine": "La Soukra",
+      "destination": "Ben Arous",
+      "noeud_o": 1134,
+      "noeud_d": 242,
+      "coord_o": [
+        36.874691,
+        10.245893
+      ],
+      "coord_d": [
+        36.754599,
+        10.221201
+      ],
+      "lengthInMeters": 21191,
+      "travelTimeInSeconds": 1824,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1360,
+      "historicTrafficTravelTimeInSeconds": 1824,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1824,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:30:24+01:00"
+    },
+    {
+      "origine": "Radès",
+      "destination": "La Manouba",
+      "noeud_o": 102,
+      "noeud_d": 2085,
+      "coord_o": [
+        36.767894,
+        10.272855
+      ],
+      "coord_d": [
+        36.809092,
+        10.092163
+      ],
+      "lengthInMeters": 27546,
+      "travelTimeInSeconds": 2084,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1633,
+      "historicTrafficTravelTimeInSeconds": 2084,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2084,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:34:44+01:00"
+    },
+    {
+      "origine": "El Menzah 6",
+      "destination": "La Marsa",
+      "noeud_o": 1639,
+      "noeud_d": 794,
+      "coord_o": [
+        36.848771,
+        10.169398
+      ],
+      "coord_d": [
+        36.876457,
+        10.326379
+      ],
+      "lengthInMeters": 18763,
+      "travelTimeInSeconds": 1466,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1218,
+      "historicTrafficTravelTimeInSeconds": 1466,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1466,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:24:26+01:00"
+    },
+    {
+      "origine": "Fouchana",
+      "destination": "Bab Saadoun",
+      "noeud_o": 133,
+      "noeud_d": 2140,
+      "coord_o": [
+        36.698706,
+        10.169334
+      ],
+      "coord_d": [
+        36.803102,
+        10.165454
+      ],
+      "lengthInMeters": 14186,
+      "travelTimeInSeconds": 1458,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1076,
+      "historicTrafficTravelTimeInSeconds": 1458,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1458,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:24:18+01:00"
+    },
+    {
+      "origine": "Mohamedia",
+      "destination": "Bab Bhar",
+      "noeud_o": 161,
+      "noeud_d": 1119,
+      "coord_o": [
+        36.676253,
+        10.156314
+      ],
+      "coord_d": [
+        36.799448,
+        10.178517
+      ],
+      "lengthInMeters": 17657,
+      "travelTimeInSeconds": 2184,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1582,
+      "historicTrafficTravelTimeInSeconds": 2184,
+      "liveTrafficIncidentsTravelTimeInSeconds": 2184,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:36:24+01:00"
+    },
+    {
+      "origine": "Charguia",
+      "destination": "El Mourouj",
+      "noeud_o": 1269,
+      "noeud_d": 461,
+      "coord_o": [
+        36.841543,
+        10.19886
+      ],
+      "coord_d": [
+        36.729526,
+        10.21064
+      ],
+      "lengthInMeters": 13996,
+      "travelTimeInSeconds": 919,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 738,
+      "historicTrafficTravelTimeInSeconds": 919,
+      "liveTrafficIncidentsTravelTimeInSeconds": 919,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:15:19+01:00"
+    },
+    {
+      "origine": "Gammarth",
+      "destination": "Aéroport Tunis-Carthage",
+      "noeud_o": 1881,
+      "noeud_d": 2377,
+      "coord_o": [
+        36.920806,
+        10.285446
+      ],
+      "coord_d": [
+        36.84594,
+        10.216333
+      ],
+      "lengthInMeters": 17961,
+      "travelTimeInSeconds": 1443,
+      "trafficDelayInSeconds": 0,
+      "trafficLengthInMeters": 0,
+      "noTrafficTravelTimeInSeconds": 1049,
+      "historicTrafficTravelTimeInSeconds": 1443,
+      "liveTrafficIncidentsTravelTimeInSeconds": 1443,
+      "departureTime": "2026-12-03T08:00:00+01:00",
+      "arrivalTime": "2026-12-03T08:24:03+01:00"
+    }
+  ]
+}

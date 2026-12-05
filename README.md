@@ -1,172 +1,140 @@
-# Guidage d'itinéraire par RL + ANN
+# Voiture Autonome : itinéraires intelligents dans le Grand Tunis
 
-Adaptation de Huang (2024), *Alexandria Engineering Journal* 106 : l'agent n'est plus le feu mais le conducteur.
-Un ANN prédit le temps de chaque tronçon à t+5 min, un agent DQN choisit le prochain tronçon à chaque carrefour.
+Un réseau de neurones (ANN) prévoit le temps de parcours de chaque tronçon 5 minutes à l'avance, et un agent
+d'apprentissage par renforcement (D3QN résiduel) choisit l'itinéraire sur le vrai réseau routier du Grand Tunis
+(OpenStreetMap). Le trafic en direct vient de TomTom. On y accède par une carte web et par une application Android.
 
-## Lancer le projet (dans l'ordre)
+![Application Android : itinéraires puis guidage](docs/captures_application.jpg)
 
-Depuis le dossier `projet/`, avec le Python d'Anaconda :
+## Démarrage rapide (Windows, environ 15 min)
+
+Il faut [Python 3.12](https://www.python.org/downloads/release/python-3126/) (cochez **« Add python.exe to PATH »**
+à l'installation) et [Git](https://git-scm.com/download/win).
+
+**1. Récupérer le projet**
 
 ```powershell
-python -m experiences.verifier_simulateur   # étape 2 : BPR, pointes, Dijkstra
-python -m simulateur.historique             # données : data/trafic_historique.csv (~1 M lignes)
-python -m prediction.ann                    # ANN : entraînement + MAE/RMSE/R² vs naïf
-python -m experiences.diagnostic_scenarios  # marge disponible : Dijkstra actuel / ANN / oracle (sans RL, 1 min)
-python -m experiences.entrainer             # agents ANN + RL : DQN, D3QN, D3QN résiduel × 3 graines (~40 min)
-python -m experiences.comparer              # comparaison finale + test de Wilcoxon
-python lancer_carte.py                      # application carte -> http://localhost:5000
+git clone https://github.com/Garwachi-esprit/voiture-autonome-grand-tunis.git
+cd voiture-autonome-grand-tunis
 ```
 
-Tous les hyperparamètres et graines sont dans `config.py`.
+**2. Installer** : double-cliquez sur **`installer.bat`**. Il crée l'environnement `.venv`, installe les
+dépendances (5 à 10 min la première fois) et ouvre le fichier `.env` dans le Bloc-notes.
 
-## Organisation
+**3. Mettre vos clés d'API gratuites dans `.env`** (2 minutes chacune, sans carte bancaire) :
 
-| Dossier | Contenu |
+| Clé | Où l'obtenir |
 |---|---|
-| `simulateur/` | `reseau.py` (grille 7×7, BPR, Dijkstra), `demande.py` (pointes, bruit AR(1), incidents, propagation vers l'amont), `env.py` (`TrafficEnv` type Gym), `historique.py` (export CSV) |
-| `prediction/` | `ann.py` : MLP PyTorch, découpage temporel par jours, comparaison au modèle naïf |
-| `agents/` | `qlearning.py`, `dqn.py` (DQN et D3QN = Double + Dueling), `baselines.py` (Dijkstra), `commun.py` |
-| `experiences/` | vérification, entraînement, comparaison |
-| `app/` | serveur Flask + carte Leaflet |
-| `resultats/` | figures, tableaux, modèles entraînés |
+| `TOMTOM_KEY` | [developer.tomtom.com](https://developer.tomtom.com) → *Register* → confirmer l'e-mail → *Dashboard* → *Keys* : copier la clé « My first API key » |
+| `ORS_KEY` | [openrouteservice.org/dev](https://openrouteservice.org/dev/#/signup) → créer un compte → *Dashboard* → *Request a token* (type *Standard*) → copier la clé |
 
-## Choix de modélisation
+Le fichier doit ressembler à ceci, sans espaces ni guillemets :
 
-- **Dynamique du véhicule** : il avance minute par minute sur le tronçon, à la vitesse imposée par la congestion du moment. Le temps réellement subi dépend donc du trafic *futur*, et c'est là que la prédiction sert.
-- **État (normalisé min-max)** : position, destination, heure (sin/cos), puis pour chacune des 4 routes sortantes : validité, destination atteinte, déjà visité, temps actuel, temps restant en vitesse libre, temps restant estimé sur le trafic actuel. **Avec ANN**, on ajoute le temps prédit à t+5 et le temps restant estimé sur les prédictions. La seule différence entre « DQN sans ANN » et « DQN avec ANN » est cette information.
-- **Récompense** : −minutes passées (virages compris), −0,5 par point de risque, +20 à l'arrivée, −5 si un carrefour
-  est revisité (multipliée par 0,1 pour l'apprentissage).
-- **Incidents** : la capacité baisse sur 8 min (le bouchon se forme) ; 120 par jour, dont 60 % en pointe.
-- **Propagation vers l'amont** : la perte de capacité d'un tronçon bloqué remonte aux tronçons qui s'y déversent
-  (80 %, avec 4 min de retard, sur 2 niveaux). Le bouchon est visible en aval avant d'atteindre l'amont :
-  l'ANN reçoit la congestion des tronçons aval et peut donc l'anticiper.
-- **Scénarios** : origine et destination à au moins 5 carrefours d'écart, 70 % des départs en pointe.
+```
+TOMTOM_KEY=votre_cle_tomtom
+ORS_KEY=votre_cle_ors
+```
 
-### Code de la route (réseau et carrefours)
+Chacun utilise ses propres clés : `.env` n'est jamais envoyé sur GitHub. Ne partagez pas vos clés.
 
-- **Sens de circulation** : les axes principaux (ligne et colonne du milieu) et le boulevard périphérique sont à
-  double sens, ainsi que les rues 1 et 5. Seules les rues 2 et 4, de part et d'autre de l'axe principal, sont à
-  **sens unique**, en sens opposés (liste `rues_sens_unique` dans `config.py`). Le réseau passe de 168 à
-  144 tronçons, dont 24 à sens unique. On vérifie qu'on peut toujours aller de n'importe quel carrefour à n'importe quel autre.
-- **Demi-tour interdit** aux carrefours : l'action qui ramène au carrefour précédent est masquée.
-- **Feux** (13 carrefours, tous sur un axe principal) : cycle de 90 s, l'axe principal reçoit 55 % du vert,
-  décalage aléatoire entre carrefours. Un véhicule qui arrive au rouge attend le vert, plus 3 s de redémarrage.
-- **Stops** (32 carrefours) : le périphérique est prioritaire, sinon la priorité alterne en damier. La rue non
-  prioritaire marque l'arrêt (6 s), puis attend un créneau : 30 s × (volume/capacité de la rue prioritaire)², au plus 60 s.
-- **Ce que voient les agents et l'ANN** : le temps d'un tronçon inclut l'**attente moyenne** au carrefour d'arrivée
-  (12,6 s en moyenne à un feu, 6 à 60 s à un stop selon le trafic). L'attente **réelle** au feu dépend de la phase
-  exacte du cycle au moment d'arriver, inconnue des agents : c'est une part d'aléa réaliste.
-- Paramètres dans `config.py` (`RESEAU` et `CARREFOURS`).
+**4. Lancer** : double-cliquez sur **`lancer_serveur.bat`**, attendez la ligne « ANN chargé ; D3QN résiduel chargé »
+(30 s à 1 min), puis ouvrez **http://localhost:5000**. Laissez la fenêtre ouverte tant que vous utilisez l'application.
 
-### Virages et sécurité
+> Linux / macOS : `./installer.sh`, éditer `.env`, puis `./lancer_serveur.sh`.
 
-Pour tourner, le véhicule ralentit, et chaque manoeuvre a un niveau de risque (`config.py`, `VIRAGES` et `SECURITE`) :
+Les modèles entraînés (`resultats/osm/modeles/`) et le réseau routier (`data/grand_tunis.graphml`) sont inclus dans le
+dépôt : vous n'avez rien à entraîner ni à télécharger en plus.
 
-| Manoeuvre | Ralentissement | Points de risque |
-|---|---|---|
-| Tout droit | 0 s | 0 |
-| À droite | 4 s | 1 |
-| À gauche à un feu | 7 s | 1 (mouvement protégé par le cycle) |
-| À gauche sans feu | 7 s | 3 (on coupe le flux d'en face) |
-| Virage dans un coin de la grille | 4 ou 7 s | 0 (pas de trafic à couper) |
-| En plus : repartir d'un stop | — | +1 (on coupe la route prioritaire) |
-| En plus : tronçon avec un incident en cours | — | +2 |
+## Application Android
 
-Chaque point de risque coûte l'équivalent de **0,5 min** dans la récompense : l'agent arbitre entre gagner du
-temps et éviter les manoeuvres dangereuses. Les Dijkstra et l'oracle comptent le ralentissement des virages,
-mais pas le risque (ils minimisent seulement le temps).
+1. Téléchargez **`VoitureAutonome.apk`** dans la page
+   [**Releases**](https://github.com/Garwachi-esprit/voiture-autonome-grand-tunis/releases) du dépôt, copiez-le sur le
+   téléphone et ouvrez-le. Autorisez « l'installation d'applications inconnues », puis choisissez « Installer quand
+   même » si Play Protect avertit (l'APK est signé avec une clé de développement).
+2. Le téléphone et le PC doivent être sur **le même Wi-Fi**. Lancez `lancer_serveur.bat` : il affiche l'adresse du PC,
+   par exemple `http://192.168.1.57:5000`.
+3. Dans l'appli : **⚙ → Serveur**, saisissez cette adresse, **Enregistrer**, puis **Tester la connexion**.
+   L'APK pointe par défaut sur le PC de l'auteur, donc cette étape est obligatoire.
+4. Si la connexion échoue : quand Windows demande l'autorisation pour Python, cochez « Réseaux privés ». Sinon,
+   lancez une fois dans un PowerShell **administrateur** :
 
-L'état de l'agent contient, pour chaque route, le ralentissement du virage et les points de risque.
+   ```powershell
+   New-NetFirewallRule -DisplayName "Voiture Autonome (port 5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Any
+   ```
 
-## Pourquoi ces réglages (démarche)
+   Les Wi-Fi publics ou d'école isolent souvent les appareils entre eux. Dans ce cas, utilisez un partage de connexion.
 
-Une première version (grille 5×5, trafic lisse) donnait des trajets de 3 min sans gain mesurable de l'ANN.
-Le diagnostic `experiences/diagnostic_scenarios.py` a montré pourquoi : même un **oracle** qui connaît
-le trafic futur ne gagnait que 0,3 %. Le choix d'itinéraire n'y changeait presque rien. On a donc rendu la dynamique
-plus réaliste (bouchons rapides et remontée de file), jusqu'à obtenir une marge réelle :
+Le test complet en 5 étapes est dans [`mobile/INSTALL_TELEPHONE.md`](mobile/INSTALL_TELEPHONE.md).
 
-| Dijkstra recalculé à chaque carrefour sur… | Gain vs trafic actuel |
+## Ce que fait l'application
+
+- **Recherche** de lieux (autocomplétion OpenRouteService) ou bouton « Ma position ».
+- **Itinéraires** : 3 trajets TomTom (trafic en direct) et l'itinéraire de notre agent IA. Pour chacun : durée
+  maintenant, dans 15 min et dans 30 min (prévision de l'ANN), part de bouchon, risque (virages à gauche sans feu,
+  stops…). Le trajet recommandé dépend du profil Rapide / Équilibré / Sûr.
+- **Guidage** : suivi GPS sur le tracé, prochaine instruction, trafic revérifié toutes les 3 min (alerte si un
+  bouchon se forme), ou ouverture de Google Maps / Waze.
+
+## Pour aller plus loin
+
+```powershell
+.venv\Scripts\activate
+python -m pytest                                                          # tests (appels externes simulés)
+python -m simulateur.historique --source osm                              # historique de trafic simulé, ~2 min (210 Mo, non versionné)
+python -m prediction.ann --source osm                                     # entraîner l'ANN, ~4 min
+python -m experiences.entrainer --source osm --agents d3qnr_ann           # agents D3QN résiduels x 3 graines, ~45 min (CPU)
+python -m experiences.comparer --source osm                               # comparaison + test de Wilcoxon
+python -m experiences.comparer --source osm --scenario perturbe           # même chose en scénario perturbé
+```
+
+Recompiler l'APK (avec [Flutter](https://docs.flutter.dev/get-started/install/windows/mobile) 3.50 et le SDK Android) :
+
+```powershell
+cd mobile
+flutter build apk --release --dart-define=API_URL=http://<adresse-du-PC>:5000
+```
+
+## Organisation du code
+
+| Dossier | Rôle |
 |---|---|
-| prédictions ANN (t+5) | +2,4 % |
-| vrais temps à t+5 | +4,0 % |
-| tout le futur (oracle, plafond théorique) | +6,0 % |
+| `simulateur/` | réseau OSM du Grand Tunis, demande de trafic (pointes, incidents, propagation), environnement RL, historique |
+| `prediction/` | ANN PyTorch : temps de chaque tronçon à t+5 min |
+| `agents/` | DQN, D3QN, D3QN résiduel, références Dijkstra |
+| `experiences/` | entraînement, comparaison, calage et validation TomTom |
+| `services/` | clients TomTom et ORS, appariement GPS→tronçons (HMM/Viterbi), cache, quotas journaliers |
+| `app/` | serveur Flask (API REST et carte web Leaflet) |
+| `mobile/` | application Android Flutter |
+| `resultats/osm/` | modèles entraînés, tableaux et figures |
 
-## Agent principal : D3QN résiduel
+Le détail des choix de modélisation est dans [`RAPPORT.md`](RAPPORT.md) et l'avancement dans [`PLAN.md`](PLAN.md).
 
-Le DQN « simple » doit tout réapprendre (y compris trouver un plus court chemin) et reste derrière un GPS
-qui recalcule à chaque carrefour. On utilise donc un **Q-learning résiduel** :
+## Résultats
 
-`Q(s, a) = échelle × a_priori(s, a) + f_θ(s, a)`
+- **Calage sur TomTom** (20 trajets, jeudi 8 h) : rapport simulé/TomTom = 1,00 (médiane 1,02), corrélation r = 0,86.
+- **ANN** : R² = 0,997 sur le test (modèle naïf : 0,996). Sur les situations qui évoluent : 0,914 contre 0,890.
+- **Temps moyen de trajet** (minutes, 400 trajets de test identiques pour toutes les méthodes) :
 
-- `a_priori(s, a) = −(temps du tronçon a + temps restant ensuite)`, calculé par Dijkstra sur les **prédictions ANN**
-  (version avec ANN) ou sur le **trafic actuel** (version sans ANN) ;
-- `f_θ` est un D3QN (Double + Dueling) dont la dernière couche est initialisée à zéro : l'agent démarre
-  exactement comme Dijkstra et n'apprend que des corrections ;
-- une pénalité sur la partie de `f_θ` qui dépend de l'action l'empêche de s'écarter de Dijkstra sans gain répété ;
-- γ = 1 (épisodes finis, on minimise le temps total).
+| Méthode | Normal | Perturbé |
+|---|---:|---:|
+| Dijkstra distance | 19,48 | 23,51 |
+| Dijkstra trafic actuel | 17,52 | 20,20 |
+| Dijkstra recalcul (trafic actuel) | 17,47 | 19,88 |
+| Dijkstra recalcul (prédictions ANN) | 17,48 | 19,87 |
+| **D3QN résiduel + ANN** | 17,84 | 20,25 |
+| Oracle (futur connu) | 17,30 | 19,69 |
 
-La comparaison clé du projet (4 contre 5) est donc *D3QN résiduel sans ANN* contre *D3QN résiduel avec ANN* :
-même architecture, même entraînement, seule l'information de l'ANN diffère.
+Bilan honnête : l'agent fait 8 à 14 % mieux que le plus court chemin en distance et reste à environ 2 % de
+Dijkstra sur le trafic actuel. Il est un peu derrière un Dijkstra recalculé à chaque carrefour. Ce recalcul est
+déjà à environ 1 % de l'oracle, donc il reste peu de marge à gagner sur ce réseau.
 
-Autre correction : les variables d'état étaient écrêtées à 1 (temps de tronçon borné à 6 × t_libre alors que le BPR
-monte à 12 ×), ce qui rendait l'agent aveugle dans 11 % des situations de pointe. Les bornes min-max couvrent
-maintenant toute la plage.
+## Quotas gratuits et limites connues
 
-## Résultats (400 trajets de test, jours jamais vus, 3 graines)
-
-Réseau avec feux, stops, 24 tronçons à sens unique, ralentissement aux virages et points de risque.
-Seules les solutions **ANN + RL** sont retenues ; les Dijkstra et l'oracle servent de références.
-
-| Méthode | Type | Temps moyen (min) | En pointe (min) | Risque / trajet | Virages à gauche |
-|---|---|---|---|---|---|
-| Dijkstra distance | référence | 25,08 | 27,87 | 5,93 | 1,18 |
-| Dijkstra trafic actuel | référence | 20,00 | 21,97 | 4,46 | 1,19 |
-| DQN avec ANN | **ANN + RL** | 19,23 | 21,06 | 4,07 | 1,07 |
-| D3QN avec ANN | **ANN + RL** | 19,58 | 21,47 | **3,98** | **1,03** |
-| GPS sur trafic actuel | référence | 18,64 | 20,45 | 4,33 | 1,20 |
-| **D3QN résiduel avec ANN** | **ANN + RL** | **18,72** | **20,50** | 4,14 | 1,12 |
-| GPS sur prédictions ANN | référence | 18,52 | 20,30 | 4,25 | 1,20 |
-| Oracle | plafond (temps seul) | 17,70 | 19,33 | 4,12 | 1,15 |
-
-Tous arrivent à destination dans 100 % des cas. Écart entre graines pour le D3QN résiduel avec ANN : 18,70 à 18,76 min.
-Les références (GPS, oracle) minimisent le temps, virages compris, mais ignorent le risque.
-
-ANN (test) : MAE 0,107 contre 0,136 pour le modèle naïf, R² 0,936 contre 0,905.
-
-Tests appariés (Wilcoxon) :
-
-| Comparaison (D3QN résiduel avec ANN contre…) | Temps | p (temps) | Risque | p (risque) |
-|---|---|---|---|---|
-| Dijkstra trafic actuel (chemin figé) | −6,4 % | 3·10⁻⁵ | 4,46 → 4,14 (−7 %) | 0,016 |
-| DQN avec ANN | −2,6 % | 5·10⁻¹³ | 4,07 → 4,14 | 0,99 |
-| D3QN avec ANN | −4,4 % | 2·10⁻²¹ | 3,98 → 4,14 | 0,39 |
-| GPS sur trafic actuel | +0,4 % | 4·10⁻⁵ | 4,33 → 4,14 (−4 %) | 0,09 |
-| GPS sur prédictions ANN | +1,1 % | 3·10⁻⁹ | 4,25 → 4,14 (−3 %) | 0,36 |
-
-Conclusions :
-
-1. Le **D3QN résiduel avec ANN** reste le plus rapide des trois agents ANN + RL : 2,6 % de moins que le DQN et
-   4,4 % de moins que le D3QN.
-2. **Sécurité** : les trois agents prennent moins de risques que les GPS, qui ne cherchent que le temps.
-   Le D3QN avec ANN est le plus prudent (3,98 points, 1,03 virage à gauche par trajet), mais aussi le plus lent.
-   Le D3QN résiduel se place entre les deux : −4 % de risque par rapport au GPS sur trafic actuel, pour +0,4 % de temps.
-   Seul l'écart avec Dijkstra à chemin figé est significatif (p = 0,016).
-3. Avec un poids de 0,5 min par point de risque, l'arbitrage reste modeste : les trajets les plus rapides sont déjà
-   assez sûrs. Augmenter `SECURITE["poids_min"]` dans `config.py` rendrait les agents plus prudents, au prix de
-   trajets plus longs.
-4. L'ANN prédit mieux que le modèle naïf (R² 0,936 contre 0,905). Le GPS recalculé sur ses prédictions est 0,7 %
-   plus rapide que sur le trafic actuel (p = 0,04).
-
-Versions précédentes archivées dans `resultats/` : `v3_sans_carrefours`, `v4_tous_sens_uniques`, `v5_sans_virages`.
-
-## Application carte
-
-- Trafic coloré façon GPS (fluide / ralenti / dense / bloqué), sur le réseau placé sur un vrai fond OpenStreetMap.
-- Trois couches : **trafic actuel**, **trafic prédit à t+5**, **anticipation** (où l'ANN voit un bouchon se former ou se résorber).
-- Choix du départ et de l'arrivée par clic, puis comparaison des trois solutions **ANN + RL** (DQN, D3QN, D3QN résiduel) : temps, distance, écart au D3QN résiduel.
-- **Lecture animée** : les voitures (flèches GPS orientées) roulent en même temps et le trafic évolue minute par minute. La caméra suit la voiture sélectionnée, son trajet parcouru se dessine, et à chaque carrefour la décision de l'agent s'affiche (options, temps actuel / prédit, valeur Q, explication), avec une pause de 2 s désactivable.
-- **Onglet Décisions** : à chaque carrefour, les options de l'agent (temps actuel, prédit, Q-valeur), avec la situation vue par l'agent à cet instant affichée sur la carte.
-- **Signalisation** (visible en zoomant) : flèches des sens uniques, panneaux stop, et feux dont la couleur
-  change en direct pendant la lecture. On voit la voiture s'arrêter au feu rouge ou au stop.
-- **Incidents à la demande** : cliquez un tronçon puis « Créer un incident » ; les itinéraires sont recalculés.
-- **Onglet Résultats** : tableau comparatif, tests statistiques, métriques de l'ANN et figures.
+- Quotas gratuits par jour : TomTom 2 500 requêtes, ORS 2 000 itinéraires et 3 000 recherches. Le serveur s'arrête un
+  peu avant (2 000 / 1 800 / 2 800, compteur dans `data/quotas_api.sqlite`) et garde en cache pendant 10 min les
+  requêtes identiques. Un calcul d'itinéraire coûte quelques requêtes TomTom. Si le quota TomTom est épuisé,
+  le serveur passe par ORS.
+- TomTom ne publie pas d'incidents de trafic pour la Tunisie : ils sont désactivés (`config.API["incidents_tomtom"]`).
+- Sur une connexion Internet lente, un calcul peut prendre près d'une minute, et seul l'itinéraire IA s'affiche
+  quand TomTom ne répond pas.
+- La zone couverte est le Grand Tunis. Un lieu en dehors donne le message « hors du Grand Tunis ».

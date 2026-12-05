@@ -5,11 +5,12 @@ sur le PC. **Le téléphone et le PC doivent être sur le même réseau Wi-Fi.**
 
 ## 1. Démarrer le serveur sur le PC
 
-Double-cliquez sur **`lancer_serveur.bat`** (à la racine du projet). La fenêtre affiche l'adresse à utiliser,
+Si ce n'est pas déjà fait : `installer.bat` puis vos clés dans `.env` (voir le [README](../README.md)).
+Double-cliquez ensuite sur **`lancer_serveur.bat`** (à la racine du projet). La fenêtre affiche l'adresse à utiliser,
 par exemple :
 
 ```
-   http://192.168.1.184:5000   (carte Wi-Fi)
+   http://192.168.1.57:5000   (carte Wi-Fi)
 ...
 Réseau OSM : 2502 carrefours ; ANN chargé ; D3QN résiduel chargé
 ```
@@ -18,8 +19,8 @@ Attendez la ligne « ANN chargé ; D3QN résiduel chargé » (30 s à 1 min). La
 
 ## 2. Pare-feu Windows
 
-Le 03/12/2026, le pare-feu Windows était **désactivé** sur ce PC : rien à faire. S'il est réactivé un jour (ou si
-Windows demande l'autorisation pour Python), autorisez l'accès, ou lancez une seule fois dans un PowerShell
+Au premier lancement, Windows peut demander l'autorisation pour Python : cochez « Réseaux privés » puis Autoriser.
+Si le téléphone n'arrive toujours pas à joindre le PC, lancez une seule fois dans un PowerShell
 **ouvert en administrateur** :
 
 ```powershell
@@ -30,20 +31,21 @@ Vérification depuis le PC : ouvrir `http://<adresse>:5000/api/sante` dans le na
 
 ## 3. Installer l'APK
 
-Fichier : **`mobile/VoitureAutonome.apk`** (≈ 51 Mo). Il est construit avec l'adresse `http://192.168.1.184:5000`.
+Fichier : **`VoitureAutonome.apk`** (≈ 51 Mo), à télécharger dans la page **Releases** du dépôt GitHub.
+Il pointe par défaut sur le PC de l'auteur : il faudra saisir l'adresse de **votre** PC (étape 4).
 
 - **Par câble USB** : branchez le téléphone (mode « Transfert de fichiers »), copiez l'APK dans `Download`,
   puis ouvrez-le depuis l'application « Fichiers » du téléphone.
-  (Avec le débogage USB activé : `adb install -r mobile\VoitureAutonome.apk`.)
+  (Avec le débogage USB activé : `adb install -r VoitureAutonome.apk`.)
 - **Sans câble** : envoyez-vous l'APK (Google Drive, e-mail, WhatsApp…) et ouvrez-le sur le téléphone.
 
 Android demande d'**autoriser l'installation d'applications inconnues** pour l'application qui ouvre l'APK
 (Fichiers, Chrome, Drive…) : acceptez, puis « Installer ». Si Play Protect affiche un avertissement,
 choisissez « Installer quand même » (l'APK est signé avec une clé de développement).
 
-## 4. Si l'adresse du PC a changé
+## 4. Saisir l'adresse du PC (obligatoire la première fois)
 
-L'adresse IP du PC peut changer (autre box, redémarrage). Dans l'appli : **⚙ Réglages → Serveur**, saisissez
+À refaire si l'adresse IP du PC change (autre box, autre Wi-Fi). Dans l'appli : **⚙ Réglages → Serveur**, saisissez
 l'adresse affichée par `lancer_serveur.bat` (ex. `192.168.1.57`, le `http://` et le port 5000 sont ajoutés
 tout seuls), **Enregistrer**, puis **Tester la connexion**.
 

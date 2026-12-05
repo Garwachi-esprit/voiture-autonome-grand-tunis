@@ -1,0 +1,68 @@
+{
+  "Dijkstra recalcul (trafic actuel) vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.44137353114327593,
+    "gain_relatif": -0.022203902450537466,
+    "p_wilcoxon": 2.8425947819847466e-24,
+    "p_student_apparie": 3.0208334472248227e-06,
+    "part_scenarios_ameliores": 0.0625,
+    "part_scenarios_degrades": 0.4275,
+    "risque_a": 10.0525,
+    "risque_b": 10.145,
+    "p_wilcoxon_risque": 0.9666541717701451
+  },
+  "Dijkstra trafic actuel vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.11819755778934123,
+    "gain_relatif": -0.005850966770669187,
+    "p_wilcoxon": 3.2729278259415696e-08,
+    "p_student_apparie": 0.37737613126276215,
+    "part_scenarios_ameliores": 0.1575,
+    "part_scenarios_degrades": 0.3875,
+    "risque_a": 10.715,
+    "risque_b": 10.145,
+    "p_wilcoxon_risque": 8.398864291092684e-07
+  },
+  "Dijkstra recalcul (prédictions ANN) vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.4481737139012914,
+    "gain_relatif": -0.02255371045183864,
+    "p_wilcoxon": 1.1726601703264187e-25,
+    "p_student_apparie": 1.8673530446188281e-06,
+    "part_scenarios_ameliores": 0.0625,
+    "part_scenarios_degrades": 0.42,
+    "risque_a": 10.0475,
+    "risque_b": 10.145,
+    "p_wilcoxon_risque": 0.8965119950012881
+  },
+  "Dijkstra recalcul (trafic actuel) vs Dijkstra recalcul (prédictions ANN)": {
+    "gain_moyen_min": 0.006800182758015439,
+    "gain_relatif": 0.00034209254509144545,
+    "p_wilcoxon": 0.910824985273362,
+    "p_student_apparie": 0.5306058190411008,
+    "part_scenarios_ameliores": 0.0225,
+    "part_scenarios_degrades": 0.0275,
+    "risque_a": 10.0525,
+    "risque_b": 10.0475,
+    "p_wilcoxon_risque": 0.935617518844575
+  },
+  "Oracle (futur connu) vs Dijkstra recalcul (trafic actuel)": {
+    "gain_moyen_min": -0.18875055965169993,
+    "gain_relatif": -0.00958638258847753,
+    "p_wilcoxon": 2.70539409855282e-20,
+    "p_student_apparie": 3.569983456373302e-15,
+    "part_scenarios_ameliores": 0.005,
+    "part_scenarios_degrades": 0.2725,
+    "risque_a": 10.2775,
+    "risque_b": 10.0525,
+    "p_wilcoxon_risque": 0.023634341216000145
+  },
+  "par_graine": {
+    "0.0": {
+      "D3QN résiduel avec ANN": 20.356
+    },
+    "1.0": {
+      "D3QN résiduel avec ANN": 20.266
+    },
+    "2.0": {
+      "D3QN résiduel avec ANN": 20.337
+    }
+  }
+}

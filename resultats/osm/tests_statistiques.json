@@ -1,0 +1,57 @@
+{
+  "Dijkstra recalcul (trafic actuel) vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.43882435899742595,
+    "gain_relatif": -0.02511500013349141,
+    "p_wilcoxon": 3.2964261449449946e-25,
+    "p_student_apparie": 3.409598966761386e-07,
+    "part_scenarios_ameliores": 0.0575,
+    "part_scenarios_degrades": 0.42,
+    "risque_a": 8.99,
+    "risque_b": 9.204166666666666,
+    "p_wilcoxon_risque": 0.03763977296522657
+  },
+  "Dijkstra trafic actuel vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.38945143873595234,
+    "gain_relatif": -0.022226460098120394,
+    "p_wilcoxon": 4.527192318654308e-18,
+    "p_student_apparie": 8.997357146281831e-06,
+    "part_scenarios_ameliores": 0.105,
+    "part_scenarios_degrades": 0.395,
+    "risque_a": 9.5375,
+    "risque_b": 9.204166666666666,
+    "p_wilcoxon_risque": 0.002958869185786747
+  },
+  "Dijkstra recalcul (prédictions ANN) vs D3QN résiduel avec ANN": {
+    "gain_moyen_min": -0.436507776318038,
+    "gain_relatif": -0.024979104571359285,
+    "p_wilcoxon": 5.611842328992264e-25,
+    "p_student_apparie": 4.973330349956182e-07,
+    "part_scenarios_ameliores": 0.06,
+    "part_scenarios_degrades": 0.4125,
+    "risque_a": 8.995,
+    "risque_b": 9.204166666666666,
+    "p_wilcoxon_risque": 0.055659329854260184
+  },
+  "Dijkstra recalcul (trafic actuel) vs Dijkstra recalcul (prédictions ANN)": {
+    "gain_moyen_min": -0.0023165826793879775,
+    "gain_relatif": -0.00013258373904994234,
+    "p_wilcoxon": 0.916511907863894,
+    "p_student_apparie": 0.6468641772320327,
+    "part_scenarios_ameliores": 0.0075,
+    "part_scenarios_degrades": 0.0075,
+    "risque_a": 8.99,
+    "risque_b": 8.995,
+    "p_wilcoxon_risque": 0.7316005889599013
+  },
+  "par_graine": {
+    "0.0": {
+      "D3QN résiduel avec ANN": 17.939
+    },
+    "1.0": {
+      "D3QN résiduel avec ANN": 17.82
+    },
+    "2.0": {
+      "D3QN résiduel avec ANN": 17.976
+    }
+  }
+}
